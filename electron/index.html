@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeOS 1.0 — Shell &amp; Theme Engine</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-era="ios-26" data-md3-palette="violet" data-ios26-icons="default">
+  <div class="shell-backdrop"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" id="brandBadge">Te</div>
+      <div>
+        <div class="brand-title" id="brandTitle">TeOS 1.0</div>
+        <div class="brand-sub" id="brandSub">That's Evolution · Lenovo Tab M11</div>
+      </div>
+    </div>
+
+    <div class="status-pills">
+      <button class="pill" id="wifiPill" title="Wi-Fi">
+        <span class="pill-icon">📶</span>
+        <span id="wifiText">Wi-Fi</span>
+      </button>
+      <div class="pill" id="batteryPill" title="Батарея">
+        <span class="pill-icon">🔋</span>
+        <span id="batteryText">--%</span>
+      </div>
+      <div class="pill clock-pill" id="clockText">00:00</div>
+    </div>
+  </header>
+
+  <main class="shell-grid">
+    <!-- Left Column: Quick Launch & Real Tablet Control Center -->
+    <section class="panel control-panel">
+      <div class="panel-header">
+        <h2 id="appsHeading">Приложения TeOS</h2>
+        <span class="chip" id="hostChip">aarch64 · GNOME 46</span>
+      </div>
+
+      <div class="apps-grid">
+        <button class="app-tile" data-app="teos-browser">
+          <div class="app-icon app-browser">🌐</div>
+          <span class="app-label" data-teos-text="TeOS Browser">TeOS Browser</span>
+        </button>
+        <button class="app-tile" data-app="teos-notepad">
+          <div class="app-icon app-notepad">📝</div>
+          <span class="app-label" data-teos-text="TeOS Notepad">TeOS Notepad</span>
+        </button>
+        <button class="app-tile" data-app="files">
+          <div class="app-icon app-files">📁</div>
+          <span class="app-label">Файлы</span>
+        </button>
+        <button class="app-tile" data-app="terminal">
+          <div class="app-icon app-term">⌨️</div>
+          <span class="app-label">Терминал</span>
+        </button>
+        <button class="app-tile" data-app="gnome-settings">
+          <div class="app-icon app-settings">⚙️</div>
+          <span class="app-label">GNOME</span>
+        </button>
+        <button class="app-tile" data-app="wifi-settings">
+          <div class="app-icon app-wifi">📡</div>
+          <span class="app-label">Сети Wi-Fi</span>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panel-header">
+        <h2>Центр управления планшетом</h2>
+      </div>
+
+      <div class="control-toggles">
+        <button class="toggle-card" id="btnToggleWifi">
+          <div class="toggle-title">📶 Wi-Fi</div>
+          <div class="toggle-state" id="wifiToggleState">Вкл</div>
+        </button>
+        <button class="toggle-card" id="btnToggleOsk">
+          <div class="toggle-title">⌨️ Клавиатура</div>
+          <div class="toggle-state" id="oskToggleState">Выкл</div>
+        </button>
+        <button class="toggle-card" id="btnToggleMute">
+          <div class="toggle-title">🔊 Звук</div>
+          <div class="toggle-state" id="muteToggleState">Вкл</div>
+        </button>
+      </div>
+
+      <div class="sliders-box">
+        <label class="slider-row">
+          <div class="slider-head">
+            <span>☀️ Яркость экрана</span>
+            <strong id="brightnessVal">70%</strong>
+          </div>
+          <input type="range" id="brightnessSlider" min="5" max="100" value="70" />
+        </label>
+
+        <label class="slider-row">
+          <div class="slider-head">
+            <span>🔊 Громкость</span>
+            <strong id="volumeVal">50%</strong>
+          </div>
+          <input type="range" id="volumeSlider" min="0" max="100" value="50" />
+        </label>
+      </div>
+
+      <div class="sys-stats">
+        <div class="stat-item">
+          <span class="stat-label">ОЗУ</span>
+          <strong id="ramText">-- / -- ГБ</strong>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Батарея</span>
+          <strong id="batteryDetail">--</strong>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Аптайм</span>
+          <strong id="uptimeText">-- мин</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: 14 Eras GNOME Theme Engine -->
+    <section class="panel themes-panel">
+      <div class="panel-header">
+        <div>
+          <h2 id="themesHeading">Эпохи TeOS 1.0 · GNOME Theme Engine</h2>
+          <p class="panel-desc" id="themesDesc">Меняет стиль TeOS Shell, обои, док-панель, цвета и кнопки окон реального GNOME</p>
+        </div>
+        <label class="auto-apply-label">
+          <input type="checkbox" id="autoApplyCheck" checked />
+          <span>Сразу в GNOME</span>
+        </label>
+      </div>
+
+      <!-- Dynamic sub-options for MD3 / iOS 26 -->
+      <div class="suboptions-bar hidden" id="md3OptionsBar">
+        <span class="sub-label">Палитра MD3:</span>
+        <div class="chip-group" id="md3PaletteChips">
+          <button class="opt-chip" data-palette="violet">Violet</button>
+          <button class="opt-chip" data-palette="ocean">Ocean</button>
+          <button class="opt-chip" data-palette="forest">Forest</button>
+          <button class="opt-chip" data-palette="sunset">Sunset</button>
+          <button class="opt-chip" data-palette="rose">Rose</button>
+          <button class="opt-chip" data-palette="mono">Mono</button>
+        </div>
+      </div>
+
+      <div class="suboptions-bar hidden" id="ios26OptionsBar">
+        <span class="sub-label">Иконки iOS 26 Liquid Glass:</span>
+        <div class="chip-group" id="ios26IconChips">
+          <button class="opt-chip" data-icon-mode="default">Default</button>
+          <button class="opt-chip" data-icon-mode="clear">Clear</button>
+          <button class="opt-chip" data-icon-mode="dark">Dark</button>
+          <button class="opt-chip" data-icon-mode="tinted">Tinted</button>
+        </div>
+      </div>
+
+      <div class="suboptions-bar hidden" id="fluentOptionsBar">
+        <span class="sub-label">Режим Fluent:</span>
+        <div class="chip-group" id="fluentModeChips">
+          <button class="opt-chip" data-fluent-mode="win11">Windows 11 (Fluent)</button>
+          <button class="opt-chip" data-fluent-mode="win10">Windows 10 (Fluent + Metro)</button>
+        </div>
+      </div>
+
+      <div class="eras-grid" id="erasGrid"></div>
+
+      <div class="actions-footer">
+        <div class="actions-left">
+          <button class="action-btn primary" id="btnApplyGnome">✨ Применить к GNOME</button>
+          <button class="action-btn" id="btnImportProfile">📥 Импорт .teosprofile</button>
+          <button class="action-btn" id="btnExportProfile">📤 Экспорт .teosprofile</button>
+        </div>
+        <button class="action-btn danger" id="btnResetGnome">↩️ Сбросить GNOME</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="./vendor/liquid-glass.min.js"></script>
+  <script src="./vendor/apple-buttons.js"></script>
+  <script src="./renderer.js"></script>
+</body>
+</html>
