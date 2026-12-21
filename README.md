@@ -1,60 +1,188 @@
-# TeOS Mod Pack — Lenovo Tab M11 (TB330XU / TB330FU)
+<div align="center">
 
-**TeOS 1.0 Beta** — полная трансформация Ubuntu 24.04 ARM64 (GNOME 46 Wayland) на планшетах **Lenovo Tab M11 (`TB330XU` / `TB330FU`)** в **TeOS 1.0 (X)** с переключением 14 эпох ОС на лету!
+# TeOS Mod Pack
 
-> Построено поверх [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu) — работает безопасно поверх GNOME 46, не ломая загрузчик, тачскрин, Wi-Fi, звук, USB-сеть или `apt`.
+### That's Evolution OS
 
----
+**Version 1.0 (X) · Beta**
 
-## ✨ Что входит в TeOS Mod Pack
+![Status](https://img.shields.io/badge/Status-Beta-FF8800?style=flat-square)
+![Platform](https://img.shields.io/badge/Platform-Linux-FF8800?style=flat-square)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-555555?style=flat-square)
+![Architecture](https://img.shields.io/badge/Architecture-ARM64-555555?style=flat-square)
+![GNOME](https://img.shields.io/badge/GNOME-46-555555?style=flat-square)
 
-1. **TeOS 1.0 Shell & GNOME Theme Engine** (нативный ARM64 Electron + расширение GNOME Shell 46 `teos-theme-engine@teos`):
-   - **14 полноценных эпох**, которые меняют **весь GNOME целиком** (обои, верхняя панель, Windows Taskbar / macOS Dock, шторка Quick Settings, окна GTK3/GTK4/libadwaita, светофоры/3D-кнопки окон, 14 наборов системных иконок, и **собственное меню Пуск / Launchpad / App Drawer** с тач-скроллом и живым поиском):
-     - **Windows 8 Classic (8.1)** — жёлто-оранжевые 3D-обои, янтарный таскбар, плоские окна с красной кнопкой закрытия и 4-размерный Metro Start Screen с группами и горизонтальным свайпом.
-     - **Windows 8 Reborn** — эволюция Metro со скруглёнными плитками и 4-размерным Start Screen.
-     - **Windows Fluent** — переключатель **`Windows 11 (Fluent)`** (обои Bloom + Mica меню Пуск) ↔ **`Windows 10 (Fluent + Metro)`** (обои Hero + тёмный таскбар + меню Пуск с живыми плитками *Life at a glance*).
-     - **Windows Aero (Windows 7)** — синие обои с 4-цветным окном, глянцевый таскбар и двухколоночное стеклянное меню Пуск.
-     - **Windows Classic (2000 Pro)** & **SerenityOS** — 3D-окна, рельефные кнопки, классическое меню Пуск с вертикальным баннером.
-     - **Mac OS 9 (9.2)** — узор Happy Mac, полосатые Platinum-заголовки и меню `` сверху-слева.
-     - **OS X Mavericks** & **OS X Yosemite** — волна Mavericks / закатный Half Dome, док и светофоры слева.
-     - **Material Design 3 (Pixel Tablet)** — туманный пейзаж Pixel Tablet, 6 цветовых палитр, круглые пастельные иконки.
-     - **iOS 7** & **iOS 26 · Liquid Glass** — боке-обои iOS 7 и текучие волны iOS 26 с 4 режимами иконок (`Default` / `Clear` / `Dark` / `Tinted`).
-     - **Light Design** & **TeOS Legacy (`linOS 1.0`)** — пасхалка с откатом брендинга на `linOS` (*One System. Every Era*).
-   - **Живой Центр управления планшетом**: яркость экрана, громкость/mute (`wpctl`), Wi-Fi (`nmcli`), батарея, экранная клавиатура (OSK), мониторинг ОЗУ/аптайма.
-   - **Синхронизация Dark Style**: переключение тёмной темы в шторке GNOME автоматически обновляет контраст всех окон GTK3/GTK4.
-   - **Экспорт / импорт `.teosprofile`** (общий формат с TeOS Browser и TeOS Notepad).
-   - **Кнопка «↩️ Сбросить GNOME»** — безопасный возврат к стоковому Ubuntu GNOME в один тап.
-2. **TeOS Browser 1.0 X Remake** (ARM64) и **TeOS Notepad 1.0 (X)** (ARM64) — встроены в пакет и закреплены на панели (делят один Electron 45.3.3 ARM64 runtime через жёсткие ссылки — весь пакет из 3 приложений занимает ~282 МБ).
-3. **Ребрендинг системы в `TeOS 1.0 (X)`**:
-   - Логотип **TeOS Beta** в **Настройках GNOME → О системе (About)** (светлый и тёмный варианты).
-   - Цветной ASCII-логотип **TeOS** для `neofetch` и `fastfetch`.
-   - Безопасный `/etc/os-release` (`PRETTY_NAME="TeOS 1.0 (X)"`) с сохранением `ID=ubuntu` и `UBUNTU_CODENAME=noble` (полная совместимость с `apt` и `snap`, оригиналы бэкапятся в `*.ubuntu-backup`).
+[Скачать](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases) · [Установка](#установка) · [Issues](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/issues)
+
+</div>
 
 ---
 
-## 🚀 Установка на Lenovo Tab M11 (Ubuntu 24.04 ARM64)
+## О проекте
 
-Скачай `teos-1.0-arm64.tar.gz` и `install-teos.sh` из [последнего релиза](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest) прямо на планшете и запусти:
+**TeOS Mod Pack** — пакет системных модификаций для Ubuntu 24.04 ARM64, разработанный для планшетов Lenovo Tab M11.
+
+Модпак изменяет внешний вид GNOME, добавляет собственные элементы интерфейса, встроенные приложения и возможность переключения между различными эпохами дизайна операционных систем.
+
+TeOS не является самостоятельным дистрибутивом Linux и устанавливается поверх существующей Ubuntu.
+
+> [!NOTE]
+> Проект находится на стадии бета-тестирования. Некоторые функции могут работать нестабильно, а внешний вид и функциональность могут изменяться в следующих обновлениях.
+
+## Поддерживаемые устройства
+
+| Характеристика | Значение |
+| :--- | :--- |
+| Устройство | Lenovo Tab M11 |
+| Модели | TB330XU / TB330FU |
+| Архитектура | ARM64 |
+| Базовая система | Ubuntu 24.04 LTS |
+| Окружение | GNOME 46 |
+| Графический протокол | Wayland |
+
+Модпак разработан на базе порта [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu).
+
+Работа на других устройствах не гарантируется.
+
+## Эпохи оформления
+
+TeOS Mod Pack включает 14 вариантов оформления, между которыми можно переключаться без переустановки системы.
+
+| Эпоха | Описание |
+| :--- | :--- |
+| Windows 8 Classic | Классический Metro и плиточный экран Start |
+| Windows 8 Reborn | Обновлённая интерпретация Metro |
+| Windows Fluent | Оформление Windows 10 и Windows 11 |
+| Windows Aero | Стеклянный интерфейс Windows 7 |
+| Windows Classic | Классическое оформление Windows 2000 |
+| SerenityOS | Рельефные элементы и ретроинтерфейс |
+| Mac OS 9 | Классический интерфейс Platinum |
+| OS X Mavericks | Оформление OS X Mavericks |
+| OS X Yosemite | Плоский дизайн и классический Dock |
+| Material Design 3 | Интерфейс Pixel Tablet с шестью цветовыми палитрами |
+| iOS 7 | Оформление в стиле iOS 7 |
+| iOS 26 | Liquid Glass с четырьмя режимами иконок |
+| Light Design | Минималистичное светлое оформление |
+| TeOS Legacy | Оригинальный брендинг linOS 1.0 |
+
+## Возможности
+
+### TeOS Shell
+
+- Переключение системных тем.
+- Кастомизация панелей, доков и меню приложений.
+- Собственные меню Start, Launchpad и App Drawer.
+- Сенсорная прокрутка и поиск приложений.
+- Поддержка GTK3, GTK4 и libadwaita.
+- Различные наборы системных иконок.
+- Metro Start Screen с четырьмя размерами плиток.
+- Синхронизация тёмного оформления.
+
+Для интеграции с GNOME используется расширение `teos-theme-engine@teos`.
+
+### Центр управления
+
+- Регулировка яркости экрана.
+- Управление громкостью и звуком.
+- Управление Wi-Fi.
+- Информация о состоянии аккумулятора.
+- Экранная клавиатура.
+- Мониторинг оперативной памяти.
+- Отображение времени работы системы.
+
+### Персонализация
+
+- Импорт и экспорт профилей `.teosprofile`.
+- Изменение системного оформления.
+- Переключение между эпохами.
+- Возможность сброса оформления GNOME.
+
+## Встроенные приложения
+
+| Приложение | Версия | Назначение |
+| :--- | :--- | :--- |
+| TeOS Shell | 1.0 (X) | Управление оформлением |
+| TeOS Browser | 1.0 X Remake | Веб-браузер |
+| TeOS Notepad | 1.0 (X) | Текстовый редактор |
+
+Приложения используют общий Electron 45.3.3 ARM64 Runtime через жёсткие ссылки.
+
+Общий размер пакета составляет около 282 МБ.
+
+## Системный брендинг
+
+Модпак изменяет визуальную идентификацию Ubuntu:
+
+- Название системы — `TeOS 1.0 (X)`.
+- Логотип TeOS в разделе «О системе».
+- Светлый и тёмный варианты логотипа.
+- ASCII-логотип для Fastfetch и Neofetch.
+- Изменение `/etc/os-release` с сохранением идентификаторов Ubuntu.
+
+Исходные файлы брендинга сохраняются с суффиксом `*.ubuntu-backup`.
+
+## Установка
+
+> [!WARNING]
+> Перед установкой рекомендуется создать резервную копию системы. TeOS Mod Pack находится на стадии бета-тестирования.
+
+Для установки необходима Ubuntu 24.04 ARM64 с GNOME 46.
+
+Скачайте архив модпака и установочный скрипт из [последнего релиза](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest).
 
 ```bash
 curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest/download/teos-1.0-arm64.tar.gz
+
 curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest/download/install-teos.sh
+
 bash install-teos.sh teos-1.0-arm64.tar.gz
 ```
 
-После установки **1 раз перезайди в сессию или перезагрузи планшет**, чтобы GNOME Shell 46 подхватил расширение `teos-theme-engine@teos`, затем открой **TeOS 1.0 Shell** на панели и выбирай любую эпоху!
+После завершения установки перезагрузите устройство или повторно войдите в графическую сессию.
 
----
+Затем откройте TeOS Shell и выберите необходимое оформление.
 
-## 🛠️ Сборка из исходников (ARM64)
+## Сборка из исходников
 
 ```bash
 npm install
 CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 ```
 
-## 👤 Авторы
-- **Teemo Foxters** (TG: `@TeemoFoxters`)
-- **0xdead** (TG: `@Oxdeadian`)
-- 
-- Вдохновение и база для Lenovo Tab M11: [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu)
+## Обратная связь
+
+Обнаруженные ошибки можно отправлять в раздел [Issues](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/issues).
+
+При создании обращения укажите:
+
+- Модель устройства.
+- Версию модпака.
+- Используемую тему.
+- Описание ошибки.
+- Шаги для воспроизведения.
+- Скриншоты или системные логи при наличии.
+
+## Разработчики
+
+| Разработчик | Telegram |
+| :--- | :--- |
+| **Teemo Foxters** | [@TeemoFoxters](https://t.me/TeemoFoxters) |
+| **0xdead** | [@Oxdeadian](https://t.me/Oxdeadian) |
+
+## Благодарности
+
+- [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu) — базовый порт Ubuntu для Lenovo Tab M11.
+- Сообщество GNOME и разработчики открытого программного обеспечения.
+- Участники бета-тестирования TeOS Mod Pack.
+
+---
+
+<div align="center">
+
+**TeOS Mod Pack 1.0 (X)**
+
+That's Evolution OS
+
+*Currently in Beta.*
+
+</div>
