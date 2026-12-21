@@ -55,4 +55,6 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 
 ## 👤 Авторы
 - **Teemo Foxters** (TG: `@TeemoFoxters`)
+- **0xdead** (TG: `@Oxdeadian`)
+- 
 - Вдохновение и база для Lenovo Tab M11: [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu)
