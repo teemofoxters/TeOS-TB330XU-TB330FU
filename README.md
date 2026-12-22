@@ -13,7 +13,7 @@
 ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%20%7C%2026.04-555555?style=flat-square)
 ![GNOME](https://img.shields.io/badge/GNOME-46%20%7C%2050-555555?style=flat-square)
 
-[Скачать](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases) · [Установка](#установка) · [Issues](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/issues)
+[Скачать](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases) · [Установка](#установка) · [Issues](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/issues) · [Telegram](https://t.me/linosdevelopment)
 
 </div>
 
@@ -232,6 +232,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 ## Обратная связь
 
 Обнаруженные ошибки можно отправлять в раздел [Issues](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/issues).
+Новости и обсуждение разработки — в Telegram-канале [@linosdevelopment](https://t.me/linosdevelopment).
 
 При создании обращения укажите:
 
