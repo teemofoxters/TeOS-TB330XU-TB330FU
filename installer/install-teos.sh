@@ -5,8 +5,10 @@ TEOS_OPT="$HOME/.local/opt/teos"
 ICON_DIR="$HOME/.local/share/icons/teos"
 APP_DIR="$HOME/.local/share/applications"
 WP_DIR="$HOME/.local/share/teos/wallpapers"
-EXT_DIR="$HOME/.local/share/gnome-shell/extensions/teos-theme-engine@teos"
+EXT_ROOT="$HOME/.local/share/gnome-shell/extensions"
+EXT_DIR="$EXT_ROOT/teos-theme-engine@teos"
 RELEASE_BASE="https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest/download"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 TAR_FILE="${1:-$HOME/teos-1.0-arm64.tar.gz}"
 if [ ! -f "$TAR_FILE" ]; then
@@ -14,11 +16,11 @@ if [ ! -f "$TAR_FILE" ]; then
   curl -fSL "$RELEASE_BASE/teos-1.0-arm64.tar.gz" -o "$TAR_FILE"
 fi
 
-echo "==> [1/4] Installing TeOS 1.0 Suite (Shell + Browser + Notepad ARM64) into $TEOS_OPT ..."
-mkdir -p "$TEOS_OPT" "$ICON_DIR" "$APP_DIR" "$WP_DIR" "$EXT_DIR" "$HOME/.local/share/teos"
+echo "==> [1/5] Installing TeOS 1.0 Suite (Shell + Browser + Notepad ARM64) into $TEOS_OPT ..."
+mkdir -p "$TEOS_OPT" "$ICON_DIR" "$APP_DIR" "$WP_DIR" "$EXT_ROOT" "$EXT_DIR" "$HOME/.local/share/teos" "$HOME/.local/share/themes" "$HOME/.local/share/icons"
 
 pkill -f "teos-shell" 2>/dev/null || true
-rm -rf "$TEOS_OPT/runtime" "$TEOS_OPT/browser" "$TEOS_OPT/notepad" "$TEOS_OPT/shell" "$TEOS_OPT/asars"
+rm -rf "$TEOS_OPT/runtime" "$TEOS_OPT/browser" "$TEOS_OPT/notepad" "$TEOS_OPT/shell" "$TEOS_OPT/asars" "$TEOS_OPT/extras"
 tar -xzf "$TAR_FILE" -C "$TEOS_OPT"
 
 for app in browser notepad shell; do
@@ -33,13 +35,18 @@ for app in browser notepad shell; do
   chmod +x "$TEOS_OPT/$app/teos-$app"
 done
 
-# Install GNOME Shell 46 extension from archive if present
-if [ -f "$TEOS_OPT/extras/extension.js" ]; then
+# Install all 3 GNOME Shell 46 extensions & Apple vector icon from archive
+if [ -d "$TEOS_OPT/extras/extensions" ]; then
+  cp -R "$TEOS_OPT/extras/extensions/." "$EXT_ROOT/"
+elif [ -f "$TEOS_OPT/extras/extension.js" ]; then
   cp "$TEOS_OPT/extras/extension.js" "$EXT_DIR/extension.js"
   cp "$TEOS_OPT/extras/metadata.json" "$EXT_DIR/metadata.json"
 fi
+if [ -f "$TEOS_OPT/extras/apple-logo.svg" ]; then
+  cp "$TEOS_OPT/extras/apple-logo.svg" "$HOME/.local/share/teos/apple-logo.svg"
+fi
 
-echo "==> [2/4] Creating desktop launchers & icons..."
+echo "==> [2/5] Creating desktop launchers & icons..."
 cat > "$ICON_DIR/teos-shell.svg" << 'EOF'
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs>
@@ -108,7 +115,45 @@ EOF
 
 update-desktop-database "$APP_DIR" 2>/dev/null || true
 
-echo "==> [3/4] Configuring GNOME Shell 46, neofetch & fastfetch ASCII art..."
+echo "==> [3/5] Installing community GTK3/GTK4 themes & icon packs..."
+THEMES_TAR=""
+if [ -f "$SCRIPT_DIR/teos-community-themes.tar.gz" ]; then
+  THEMES_TAR="$SCRIPT_DIR/teos-community-themes.tar.gz"
+elif [ -f "$HOME/teos-community-themes.tar.gz" ]; then
+  THEMES_TAR="$HOME/teos-community-themes.tar.gz"
+else
+  echo "==> Downloading teos-community-themes.tar.gz..."
+  if curl -fSL "$RELEASE_BASE/teos-community-themes.tar.gz" -o /tmp/teos-community-themes.tar.gz; then
+    THEMES_TAR="/tmp/teos-community-themes.tar.gz"
+  fi
+fi
+if [ -n "$THEMES_TAR" ] && [ -f "$THEMES_TAR" ]; then
+  tar -xzf "$THEMES_TAR" -C "$HOME/.local/share/"
+  [ "$THEMES_TAR" = "/tmp/teos-community-themes.tar.gz" ] && rm -f /tmp/teos-community-themes.tar.gz
+fi
+
+ICONS_TAR=""
+if [ -f "$SCRIPT_DIR/teos-icon-sources.tar.gz" ]; then
+  ICONS_TAR="$SCRIPT_DIR/teos-icon-sources.tar.gz"
+elif [ -f "$HOME/teos-icon-sources.tar.gz" ]; then
+  ICONS_TAR="$HOME/teos-icon-sources.tar.gz"
+else
+  echo "==> Downloading teos-icon-sources.tar.gz..."
+  if curl -fSL "$RELEASE_BASE/teos-icon-sources.tar.gz" -o /tmp/teos-icon-sources.tar.gz; then
+    ICONS_TAR="/tmp/teos-icon-sources.tar.gz"
+  fi
+fi
+if [ -n "$ICONS_TAR" ] && [ -f "$ICONS_TAR" ]; then
+  rm -rf /tmp/teos-icon-src && mkdir -p /tmp/teos-icon-src
+  tar -xzf "$ICONS_TAR" -C /tmp/teos-icon-src
+  [ "$ICONS_TAR" = "/tmp/teos-icon-sources.tar.gz" ] && rm -f /tmp/teos-icon-sources.tar.gz
+  bash /tmp/teos-icon-src/WhiteSur-icon-theme/install.sh -d "$HOME/.local/share/icons" -n WhiteSur >/tmp/teos-ws-icon.log 2>&1 || true
+  bash /tmp/teos-icon-src/Fluent-icon-theme/install.sh -d "$HOME/.local/share/icons" -n Fluent >/tmp/teos-fl-icon.log 2>&1 || true
+  bash /tmp/teos-icon-src/Tela-circle-icon-theme/install.sh -d "$HOME/.local/share/icons" -n Tela-circle >/tmp/teos-tc-icon.log 2>&1 || true
+  rm -rf /tmp/teos-icon-src
+fi
+
+echo "==> [4/5] Configuring GNOME Shell 46, neofetch & fastfetch ASCII art..."
 mkdir -p "$HOME/.config/neofetch" "$HOME/.config/fastfetch"
 cat > "$HOME/.config/neofetch/teos-ascii.txt" << 'EOF'
 ${c1}       ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -179,7 +224,7 @@ export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
   gsettings set org.gnome.shell disable-user-extensions false || true
-  gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com', 'ubuntu-appindicators@ubuntu.com', 'teos-theme-engine@teos']" || true
+  gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com', 'ubuntu-appindicators@ubuntu.com', 'teos-theme-engine@teos', 'teos-blur-glass@teos', 'teos-desktop-chrome@teos']" || true
   python3 - << 'PYEOF'
 import subprocess, ast
 try:
@@ -193,7 +238,7 @@ subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'favorite-apps', repr(mer
 PYEOF
 fi
 
-echo "==> [4/4] Rebranding OS identity to TeOS 1.0 (X) (optional sudo)..."
+echo "==> [5/5] Rebranding OS identity to TeOS 1.0 (X) (optional sudo)..."
 if command -v sudo >/dev/null 2>&1; then
   sudo bash -c "
     [ -f /etc/os-release ] && [ ! -f /etc/os-release.ubuntu-backup ] && cp -a /etc/os-release /etc/os-release.ubuntu-backup

@@ -109,7 +109,7 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 - Metro Start Screen с четырьмя размерами плиток.
 - Синхронизация тёмного оформления.
 
-Для интеграции с GNOME используется расширение `teos-theme-engine@teos`.
+Для интеграции с GNOME используются расширения `teos-theme-engine@teos`, `teos-blur-glass@teos` и `teos-desktop-chrome@teos` (в Beta 2: нативный GPU-блюр `Shell.BlurEffect`, встроенная кнопка Start внутри `ubuntu-dock`, рабочая глобальная строка меню macOS с векторной иконкой Apple и темы сообщества).
 
 ### Центр управления
 
@@ -254,6 +254,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 ## Благодарности
 
 - [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu) — базовый порт Ubuntu для Lenovo Tab M11.
+- Темы оформления и иконки сообщества: [vinceliuice](https://github.com/vinceliuice) (`WhiteSur`, `Fluent`, `MacTahoe`, `Tela-circle`), [grassmunk/Chicago95](https://github.com/grassmunk/Chicago95), [B00merang-Project](https://github.com/B00merang-Project) (`Windows-7`, `Windows-8.1`).
 - Сообщество GNOME и разработчики открытого программного обеспечения.
 - Разработчики Electron, GTK и Flatpak.
 - Участники бета-тестирования TeOS Mod Pack.

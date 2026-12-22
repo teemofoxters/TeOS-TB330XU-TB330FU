@@ -14,14 +14,19 @@ export default class TeosThemeEngineExtension extends Extension {
     this._baseDir = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'share', 'teos']);
     this._cssPath = GLib.build_filenamev([this._baseDir, 'active-shell-theme.css']);
     this._metaPath = GLib.build_filenamev([this._baseDir, 'active-era.json']);
+    this._triggerPath = GLib.build_filenamev([this._baseDir, 'toggle-start.trigger']);
     this._cssFile = Gio.File.new_for_path(this._cssPath);
     this._metaFile = Gio.File.new_for_path(this._metaPath);
+    this._triggerFile = Gio.File.new_for_path(this._triggerPath);
     this._overlay = null;
     this._grab = null;
+    this._lastAnchor = 'top';
 
     this._createStartButton();
     this._applyTheme();
     this._refreshMeta();
+
+    globalThis.__teosToggleStart = (anchor) => this._toggleLauncher(anchor || 'top');
 
     try {
       this._ifaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
@@ -43,6 +48,17 @@ export default class TeosThemeEngineExtension extends Extension {
       this._metaMonitorId = this._metaMonitor.connect('changed', (_m, _f, _o, ev) => {
         if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT || ev === Gio.FileMonitorEvent.CREATED || ev === Gio.FileMonitorEvent.CHANGED) {
           this._refreshMeta();
+        }
+      });
+      this._triggerMonitor = this._triggerFile.monitor_file(Gio.FileMonitorFlags.NONE, null);
+      this._triggerMonitorId = this._triggerMonitor.connect('changed', (_m, _f, _o, ev) => {
+        if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT || ev === Gio.FileMonitorEvent.CREATED || ev === Gio.FileMonitorEvent.CHANGED) {
+          let anchor = 'bottom';
+          try {
+            const [ok, bytes] = GLib.file_get_contents(this._triggerPath);
+            if (ok) anchor = JSON.parse(new TextDecoder().decode(bytes)).anchor || 'bottom';
+          } catch {}
+          this._toggleLauncher(anchor);
         }
       });
     } catch (e) {
@@ -102,15 +118,20 @@ export default class TeosThemeEngineExtension extends Extension {
   _refreshMeta() {
     const meta = this._readMeta();
     if (this._btnLabel) this._btnLabel.set_text(meta.btn || '✦ TeOS');
+    if (this._indicator) {
+      if (meta.hideTopStart) this._indicator.hide();
+      else this._indicator.show();
+    }
     if (this._overlay) {
       this._closeLauncher();
-      this._openLauncher();
+      this._openLauncher(this._lastAnchor || 'top');
     }
   }
 
-  _toggleLauncher() {
+  _toggleLauncher(anchor = 'top') {
+    this._lastAnchor = anchor;
     if (this._overlay) this._closeLauncher();
-    else this._openLauncher();
+    else this._openLauncher(anchor);
   }
 
   _closeLauncher() {
@@ -218,7 +239,7 @@ export default class TeosThemeEngineExtension extends Extension {
     if (app) app.activate();
   }
 
-  _openLauncher() {
+  _openLauncher(anchor = 'top') {
     const meta = this._readMeta();
     const monitor = Main.layoutManager.primaryMonitor;
     const layout = meta.layout || 'launchpad';
@@ -251,9 +272,13 @@ export default class TeosThemeEngineExtension extends Extension {
       return Clutter.EVENT_PROPAGATE;
     });
 
-    // Anchor popup-style menus right below the Start / Apps button (top-left)
-    let xAlign = Clutter.ActorAlign.START;
-    let yAlign = Clutter.ActorAlign.START;
+    // Anchor popup-style menus right next to whichever Start button was tapped (top bar or bottom taskbar)
+    let xAlign = (anchor === 'bottom' && layout === 'fluent') ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START;
+    let yAlign = anchor === 'bottom' ? Clutter.ActorAlign.END : Clutter.ActorAlign.START;
+    if (layout === 'macos9') {
+      xAlign = Clutter.ActorAlign.START;
+      yAlign = Clutter.ActorAlign.START;
+    }
     let cardW = Math.min(Math.round(monitor.width * 0.88), 1080);
     let cardH = Math.min(Math.round((monitor.height - 34) * 0.86), 760);
 
@@ -289,6 +314,15 @@ export default class TeosThemeEngineExtension extends Extension {
       height: cardH,
       style_class: 'teos-launcher-card teos-card-' + layout
     });
+    if (Number(meta.blurRadius || 0) > 0) {
+      try {
+        card.add_effect_with_name('teos-card-blur', new Shell.BlurEffect({
+          radius: Number(meta.blurRadius),
+          brightness: meta.dark ? 0.85 : 0.97,
+          mode: Shell.BlurEffectMode.BACKGROUND
+        }));
+      } catch {}
+    }
 
     // Header bar (authentic Windows 8.1 Start header for metro; standard header for other layouts)
     const header = new St.BoxLayout({
@@ -625,7 +659,13 @@ export default class TeosThemeEngineExtension extends Extension {
   }
 
   disable() {
+    delete globalThis.__teosToggleStart;
     this._closeLauncher();
+    if (this._triggerMonitor && this._triggerMonitorId) {
+      this._triggerMonitor.disconnect(this._triggerMonitorId);
+      this._triggerMonitor.cancel();
+    }
+    this._triggerMonitor = null;
     if (this._ifaceSettings && this._colorSchemeId) {
       this._ifaceSettings.disconnect(this._colorSchemeId);
     }

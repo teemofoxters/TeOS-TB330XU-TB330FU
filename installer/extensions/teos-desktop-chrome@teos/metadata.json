@@ -1,0 +1,8 @@
+{
+  "uuid": "teos-desktop-chrome@teos",
+  "name": "TeOS 1.0 Desktop Chrome & Widgets",
+  "description": "Era-authentic real macOS Menu Bar, Windows bottom Start button on Taskbar & Pixel Tablet desktop widgets",
+  "shell-version": [
+    "46"
+  ]
+}

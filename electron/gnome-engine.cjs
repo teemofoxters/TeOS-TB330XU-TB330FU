@@ -4,13 +4,80 @@ const os = require('os');
 const { execFile } = require('child_process');
 const { ensureEraIconTheme } = require('./icon-packs.cjs');
 const wp = require('./wallpapers.cjs');
+const { BLUR_UUID, CHROME_UUID, writeBlurGlassExtension, writeDesktopChromeExtension } = require('./extensions-bundle.cjs');
+
+const ERA_BLUR_RULES = {
+  'win-classic': { blurRadius: 0, panelBlur: false },
+  'win8-classic': { blurRadius: 0, panelBlur: false },
+  'macos-9': { blurRadius: 0, panelBlur: false },
+  'serenity-os': { blurRadius: 0, panelBlur: false },
+  'teos-legacy': { blurRadius: 0, panelBlur: false },
+  'win8-reborn': { blurRadius: 10, panelBlur: true },
+  'md3': { blurRadius: 10, panelBlur: true },
+  'osx-mavericks': { blurRadius: 14, panelBlur: true },
+  'win-aero': { blurRadius: 24, panelBlur: true },
+  'light': { blurRadius: 24, panelBlur: true },
+  'win-fluent': { blurRadius: 28, panelBlur: true },
+  'osx-yosemite': { blurRadius: 28, panelBlur: true },
+  'ios-7': { blurRadius: 28, panelBlur: true },
+  'ios-26': { blurRadius: 36, panelBlur: false }
+};
 
 const HOME = os.homedir();
 const TEOS_SHARE = path.join(HOME, '.local', 'share', 'teos');
 const WALLPAPER_DIR = path.join(TEOS_SHARE, 'wallpapers');
 const ACTIVE_SHELL_CSS = path.join(TEOS_SHARE, 'active-shell-theme.css');
 const ACTIVE_ERA_JSON = path.join(TEOS_SHARE, 'active-era.json');
+const APPLE_SVG_PATH = path.join(TEOS_SHARE, 'apple-logo.svg');
+const THEMES_ROOT = path.join(HOME, '.local', 'share', 'themes');
+const ICONS_ROOT = path.join(HOME, '.local', 'share', 'icons');
 const EXT_UUID = 'teos-theme-engine@teos';
+
+function resolveCommunityTheme(eraId, opts = {}) {
+  const isIos26Dark = eraId === 'ios-26' && opts.ios26IconMode === 'dark';
+  const isWin10 = eraId === 'win-fluent' && opts.fluentMode === 'win10';
+  const map = {
+    'win-classic':   { gtk: 'Chicago95',      icons: 'Chicago95',   importGtk: true },
+    'serenity-os':   { gtk: 'Chicago95',      icons: 'Chicago95',   importGtk: true },
+    'win-aero':      { gtk: 'Windows-7',      icons: 'Fluent',      importGtk: true },
+    'win8-classic':  { gtk: 'Windows-8.1',    icons: 'Fluent',      importGtk: true },
+    'win8-reborn':   { gtk: 'Fluent-Dark',    icons: 'Fluent-dark', importGtk: true },
+    'win-fluent':    { gtk: isWin10 ? 'Fluent-Dark' : 'Fluent-Light', icons: isWin10 ? 'Fluent-dark' : 'Fluent', importGtk: true },
+    'osx-mavericks': { gtk: 'WhiteSur-Light', icons: 'WhiteSur',    importGtk: true },
+    'osx-yosemite':  { gtk: 'WhiteSur-Light', icons: 'WhiteSur',    importGtk: true },
+    'macos-9':       { gtk: 'Chicago95',      icons: null,          importGtk: true },
+    'ios-7':         { gtk: 'WhiteSur-Light', icons: 'WhiteSur',    importGtk: true },
+    'ios-26':        { gtk: isIos26Dark ? 'MacTahoe-Dark' : 'MacTahoe-Light', icons: isIos26Dark ? 'WhiteSur-dark' : 'WhiteSur', importGtk: true, gtkFallback: isIos26Dark ? 'WhiteSur-Dark' : 'WhiteSur-Light' },
+    'md3':           { gtk: null,             icons: 'Tela-circle', importGtk: false },
+    'light':         { gtk: null,             icons: 'Fluent',      importGtk: false },
+    'teos-legacy':   { gtk: null,             icons: null,          importGtk: false }
+  };
+  const entry = map[eraId] || {};
+  let gtkName = null;
+  if (entry.gtk && fs.existsSync(path.join(THEMES_ROOT, entry.gtk))) {
+    gtkName = entry.gtk;
+  } else if (entry.gtkFallback && fs.existsSync(path.join(THEMES_ROOT, entry.gtkFallback))) {
+    gtkName = entry.gtkFallback;
+  }
+  let iconName = null;
+  if (entry.icons && fs.existsSync(path.join(ICONS_ROOT, entry.icons, 'index.theme'))) {
+    iconName = entry.icons;
+  } else if (entry.icons && entry.icons.endsWith('-dark')) {
+    const base = entry.icons.replace(/-dark$/, '');
+    if (fs.existsSync(path.join(ICONS_ROOT, base, 'index.theme'))) iconName = base;
+  }
+  return { gtkName, iconName, importGtk: Boolean(entry.importGtk && gtkName) };
+}
+
+function ensureAppleLogoSvg(dark = false) {
+  fs.mkdirSync(TEOS_SHARE, { recursive: true });
+  const fill = dark ? '#ffffff' : '#111111';
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="16" height="16">
+  <path fill="${fill}" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/>
+</svg>`;
+  fs.writeFileSync(APPLE_SVG_PATH, svg, 'utf8');
+}
 const EXT_DIR = path.join(HOME, '.local', 'share', 'gnome-shell', 'extensions', EXT_UUID);
 const GTK3_CSS = path.join(HOME, '.config', 'gtk-3.0', 'gtk.css');
 const GTK4_CSS = path.join(HOME, '.config', 'gtk-4.0', 'gtk.css');
@@ -846,20 +913,20 @@ ${windowControlsCss}`;
 }
 
 const ERA_MENU_META = {
-  'win8-classic': { btn: '⊞', title: 'Пуск', subtitle: 'Windows 8.1 · Start', layout: 'metro', banner: 'Windows 8.1' },
-  'win8-reborn':  { btn: '⊞ Пуск', title: 'Пуск', subtitle: 'Windows 8 Reborn', layout: 'metro', banner: '8 Reborn' },
-  'win-classic':  { btn: '⊞ Пуск', title: 'Программы', subtitle: 'Windows 2000 Pro', layout: 'classic', banner: 'TeOS 1.0 · Win2000' },
-  'win-aero':     { btn: '❖ Пуск', title: 'Все программы', subtitle: 'Windows Aero', layout: 'aero', banner: 'TeOS Aero' },
-  'win-fluent':   { btn: '⊞ Пуск', title: 'Закреплённые', subtitle: 'Windows 11 Fluent', layout: 'fluent', banner: 'TeOS Fluent' },
-  'osx-mavericks':{ btn: ' Launchpad', title: 'Launchpad', subtitle: 'OS X Mavericks', layout: 'launchpad', banner: 'Mavericks' },
-  'osx-yosemite': { btn: ' Launchpad', title: 'Launchpad', subtitle: 'OS X Yosemite', layout: 'launchpad', banner: 'Yosemite' },
-  'macos-9':      { btn: '', title: 'About This TeOS', subtitle: 'Mac OS 9.2 · Platinum', layout: 'macos9', banner: 'Mac OS 9.2' },
-  'serenity-os':  { btn: '▣ Serenity', title: 'Applications', subtitle: 'SerenityOS', layout: 'classic', banner: 'SerenityOS' },
-  'ios-7':        { btn: '◉ Launchpad', title: 'Приложения', subtitle: 'iOS 7', layout: 'launchpad', banner: 'iOS 7' },
-  'ios-26':       { btn: '✦ Launchpad', title: 'Launchpad', subtitle: 'iOS 26 · Liquid Glass', layout: 'launchpad', banner: 'iOS 26' },
-  'light':        { btn: '◉ TeOS', title: 'Приложения', subtitle: 'TeOS Light Design', layout: 'launchpad', banner: 'TeOS Light' },
-  'md3':          { btn: '✦ Pixel', title: 'Приложения', subtitle: 'Pixel Tablet · Material 3', layout: 'pixel', banner: 'Pixel Tablet' },
-  'teos-legacy':  { btn: 'linOS', title: 'Пуск · linOS', subtitle: 'One System. Every Era', layout: 'metro', banner: 'linOS 1.0' }
+  'win8-classic': { btn: '⊞', title: 'Пуск', subtitle: 'Windows 8.1 · Start', layout: 'metro', banner: 'Windows 8.1', hideTopStart: true },
+  'win8-reborn':  { btn: '⊞ Пуск', title: 'Пуск', subtitle: 'Windows 8 Reborn', layout: 'metro', banner: '8 Reborn', hideTopStart: true },
+  'win-classic':  { btn: '⊞ Пуск', title: 'Программы', subtitle: 'Windows 2000 Pro', layout: 'classic', banner: 'TeOS 1.0 · Win2000', hideTopStart: true },
+  'win-aero':     { btn: '❖ Пуск', title: 'Все программы', subtitle: 'Windows Aero', layout: 'aero', banner: 'TeOS Aero', hideTopStart: true },
+  'win-fluent':   { btn: '⊞ Пуск', title: 'Закреплённые', subtitle: 'Windows 11 Fluent', layout: 'fluent', banner: 'TeOS Fluent', hideTopStart: true },
+  'osx-mavericks':{ btn: ' Launchpad', title: 'Launchpad', subtitle: 'OS X Mavericks', layout: 'launchpad', banner: 'Mavericks', hideTopStart: true },
+  'osx-yosemite': { btn: ' Launchpad', title: 'Launchpad', subtitle: 'OS X Yosemite', layout: 'launchpad', banner: 'Yosemite', hideTopStart: true },
+  'macos-9':      { btn: '', title: 'About This TeOS', subtitle: 'Mac OS 9.2 · Platinum', layout: 'macos9', banner: 'Mac OS 9.2', hideTopStart: true },
+  'serenity-os':  { btn: '▣ Serenity', title: 'Applications', subtitle: 'SerenityOS', layout: 'classic', banner: 'SerenityOS', hideTopStart: true },
+  'ios-7':        { btn: '◉ Launchpad', title: 'Приложения', subtitle: 'iOS 7', layout: 'launchpad', banner: 'iOS 7', hideTopStart: false },
+  'ios-26':       { btn: '✦ Launchpad', title: 'Launchpad', subtitle: 'iOS 26 · Liquid Glass', layout: 'launchpad', banner: 'iOS 26', hideTopStart: false },
+  'light':        { btn: '◉ TeOS', title: 'Приложения', subtitle: 'TeOS Light Design', layout: 'launchpad', banner: 'TeOS Light', hideTopStart: false },
+  'md3':          { btn: '✦ Pixel', title: 'Приложения', subtitle: 'Pixel Tablet · Material 3', layout: 'pixel', banner: 'Pixel Tablet', hideTopStart: false },
+  'teos-legacy':  { btn: 'linOS', title: 'Пуск · linOS', subtitle: 'One System. Every Era', layout: 'metro', banner: 'linOS 1.0', hideTopStart: false }
 };
 
 function ensureGnomeExtensionFiles() {
@@ -888,14 +955,19 @@ export default class TeosThemeEngineExtension extends Extension {
     this._baseDir = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'share', 'teos']);
     this._cssPath = GLib.build_filenamev([this._baseDir, 'active-shell-theme.css']);
     this._metaPath = GLib.build_filenamev([this._baseDir, 'active-era.json']);
+    this._triggerPath = GLib.build_filenamev([this._baseDir, 'toggle-start.trigger']);
     this._cssFile = Gio.File.new_for_path(this._cssPath);
     this._metaFile = Gio.File.new_for_path(this._metaPath);
+    this._triggerFile = Gio.File.new_for_path(this._triggerPath);
     this._overlay = null;
     this._grab = null;
+    this._lastAnchor = 'top';
 
     this._createStartButton();
     this._applyTheme();
     this._refreshMeta();
+
+    globalThis.__teosToggleStart = (anchor) => this._toggleLauncher(anchor || 'top');
 
     try {
       this._ifaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
@@ -917,6 +989,17 @@ export default class TeosThemeEngineExtension extends Extension {
       this._metaMonitorId = this._metaMonitor.connect('changed', (_m, _f, _o, ev) => {
         if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT || ev === Gio.FileMonitorEvent.CREATED || ev === Gio.FileMonitorEvent.CHANGED) {
           this._refreshMeta();
+        }
+      });
+      this._triggerMonitor = this._triggerFile.monitor_file(Gio.FileMonitorFlags.NONE, null);
+      this._triggerMonitorId = this._triggerMonitor.connect('changed', (_m, _f, _o, ev) => {
+        if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT || ev === Gio.FileMonitorEvent.CREATED || ev === Gio.FileMonitorEvent.CHANGED) {
+          let anchor = 'bottom';
+          try {
+            const [ok, bytes] = GLib.file_get_contents(this._triggerPath);
+            if (ok) anchor = JSON.parse(new TextDecoder().decode(bytes)).anchor || 'bottom';
+          } catch {}
+          this._toggleLauncher(anchor);
         }
       });
     } catch (e) {
@@ -976,15 +1059,20 @@ export default class TeosThemeEngineExtension extends Extension {
   _refreshMeta() {
     const meta = this._readMeta();
     if (this._btnLabel) this._btnLabel.set_text(meta.btn || '✦ TeOS');
+    if (this._indicator) {
+      if (meta.hideTopStart) this._indicator.hide();
+      else this._indicator.show();
+    }
     if (this._overlay) {
       this._closeLauncher();
-      this._openLauncher();
+      this._openLauncher(this._lastAnchor || 'top');
     }
   }
 
-  _toggleLauncher() {
+  _toggleLauncher(anchor = 'top') {
+    this._lastAnchor = anchor;
     if (this._overlay) this._closeLauncher();
-    else this._openLauncher();
+    else this._openLauncher(anchor);
   }
 
   _closeLauncher() {
@@ -1092,7 +1180,7 @@ export default class TeosThemeEngineExtension extends Extension {
     if (app) app.activate();
   }
 
-  _openLauncher() {
+  _openLauncher(anchor = 'top') {
     const meta = this._readMeta();
     const monitor = Main.layoutManager.primaryMonitor;
     const layout = meta.layout || 'launchpad';
@@ -1125,9 +1213,13 @@ export default class TeosThemeEngineExtension extends Extension {
       return Clutter.EVENT_PROPAGATE;
     });
 
-    // Anchor popup-style menus right below the Start / Apps button (top-left)
-    let xAlign = Clutter.ActorAlign.START;
-    let yAlign = Clutter.ActorAlign.START;
+    // Anchor popup-style menus right next to whichever Start button was tapped (top bar or bottom taskbar)
+    let xAlign = (anchor === 'bottom' && layout === 'fluent') ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START;
+    let yAlign = anchor === 'bottom' ? Clutter.ActorAlign.END : Clutter.ActorAlign.START;
+    if (layout === 'macos9') {
+      xAlign = Clutter.ActorAlign.START;
+      yAlign = Clutter.ActorAlign.START;
+    }
     let cardW = Math.min(Math.round(monitor.width * 0.88), 1080);
     let cardH = Math.min(Math.round((monitor.height - 34) * 0.86), 760);
 
@@ -1163,6 +1255,15 @@ export default class TeosThemeEngineExtension extends Extension {
       height: cardH,
       style_class: 'teos-launcher-card teos-card-' + layout
     });
+    if (Number(meta.blurRadius || 0) > 0) {
+      try {
+        card.add_effect_with_name('teos-card-blur', new Shell.BlurEffect({
+          radius: Number(meta.blurRadius),
+          brightness: meta.dark ? 0.85 : 0.97,
+          mode: Shell.BlurEffectMode.BACKGROUND
+        }));
+      } catch {}
+    }
 
     // Header bar (authentic Windows 8.1 Start header for metro; standard header for other layouts)
     const header = new St.BoxLayout({
@@ -1499,7 +1600,13 @@ export default class TeosThemeEngineExtension extends Extension {
   }
 
   disable() {
+    delete globalThis.__teosToggleStart;
     this._closeLauncher();
+    if (this._triggerMonitor && this._triggerMonitorId) {
+      this._triggerMonitor.disconnect(this._triggerMonitorId);
+      this._triggerMonitor.cancel();
+    }
+    this._triggerMonitor = null;
     if (this._ifaceSettings && this._colorSchemeId) {
       this._ifaceSettings.disconnect(this._colorSchemeId);
     }
@@ -1568,20 +1675,53 @@ async function applyEraToGnome(eraId, opts = {}) {
   fs.writeFileSync(wallpaperPath, spec.wallpaper({ md3Palette, fluentMode }), 'utf8');
   const fileUri = `file://${wallpaperPath}`;
 
-  // Write full GNOME Shell stylesheet, Start/Launchpad metadata, era icon theme & GTK3/GTK4 stylesheets
+  // Write all 3 GNOME Shell 46 extensions, Apple vector icon, stylesheets, Start/Launchpad metadata, community theme & GTK3/GTK4 stylesheets
   ensureGnomeExtensionFiles();
+  writeBlurGlassExtension();
+  writeDesktopChromeExtension();
+  ensureAppleLogoSvg(Boolean(spec.dark));
   fs.writeFileSync(ACTIVE_SHELL_CSS, buildGnomeShellCss(spec), 'utf8');
   let menuMeta = ERA_MENU_META[eraId] || ERA_MENU_META['ios-26'];
   if (eraId === 'win-fluent' && fluentMode === 'win10') {
-    menuMeta = { btn: '⊞', title: 'Windows 10', subtitle: 'Fluent + Metro', layout: 'win10', banner: 'Windows 10' };
+    menuMeta = { btn: '⊞', title: 'Windows 10', subtitle: 'Fluent + Metro', layout: 'win10', banner: 'Windows 10', hideTopStart: true };
   }
-  fs.writeFileSync(ACTIVE_ERA_JSON, JSON.stringify({ eraId, ...menuMeta }, null, 2), 'utf8');
-  const iconThemeName = ensureEraIconTheme(eraId, {
+  const blurRule = ERA_BLUR_RULES[eraId] || { blurRadius: 20, panelBlur: true };
+  fs.writeFileSync(ACTIVE_ERA_JSON, JSON.stringify({
+    eraId,
+    ...menuMeta,
+    ...blurRule,
+    dark: Boolean(spec.dark)
+  }, null, 2), 'utf8');
+
+  const community = resolveCommunityTheme(eraId, { fluentMode, ios26IconMode: opts.ios26IconMode });
+  const fallbackIconTheme = ensureEraIconTheme(eraId, {
     md3Accent: spec.accent,
     md3Dark: spec.dockBg,
     ios26IconMode: opts.ios26IconMode
   });
-  const gtkCss = buildGtkCss(spec);
+  const iconThemeName = community.iconName || fallbackIconTheme;
+  const gtkThemeName = community.gtkName || spec.yaru || (spec.dark ? 'Yaru-dark' : 'Yaru');
+
+  const makeGtkCssForVer = (baseSpec, ver) => {
+    const baseCss = buildGtkCss(baseSpec);
+    if (community.importGtk && community.gtkName) {
+      const cssFile = path.join(THEMES_ROOT, community.gtkName, ver, 'gtk.css');
+      if (fs.existsSync(cssFile)) {
+        const importLine = `@import url("file://${cssFile}");\n`;
+        // For authentic community themes (WhiteSur, MacTahoe, Fluent, Windows-7, Windows-8.1, Chicago95 for win-classic),
+        // import the community stylesheet directly; keep headerbar/button overrides only for custom mashups (macos-9, serenity-os).
+        if (eraId === 'macos-9' || eraId === 'serenity-os') {
+          return importLine + baseCss;
+        }
+        return importLine + `
+@define-color accent_bg_color ${baseSpec.accent};
+@define-color accent_color ${baseSpec.accent};
+`;
+      }
+    }
+    return baseCss;
+  };
+
   const darkSpec = spec.dark ? spec : {
     ...spec,
     dark: true,
@@ -1606,17 +1746,21 @@ async function applyEraToGnome(eraId, opts = {}) {
     headerBg: '#e8edf4',
     headerFg: '#111827'
   };
-  fs.writeFileSync(path.join(TEOS_SHARE, 'active-gtk-light.css'), buildGtkCss(lightSpec), 'utf8');
-  fs.writeFileSync(path.join(TEOS_SHARE, 'active-gtk-dark.css'), buildGtkCss(darkSpec), 'utf8');
-  updateGtkCss(GTK3_CSS, gtkCss);
-  updateGtkCss(GTK4_CSS, gtkCss);
+  const gtk3Css = makeGtkCssForVer(spec, 'gtk-3.0');
+  const gtk4Css = makeGtkCssForVer(spec, 'gtk-4.0');
+  fs.writeFileSync(path.join(TEOS_SHARE, 'active-gtk-light.css'), makeGtkCssForVer(lightSpec, 'gtk-4.0'), 'utf8');
+  fs.writeFileSync(path.join(TEOS_SHARE, 'active-gtk-dark.css'), makeGtkCssForVer(darkSpec, 'gtk-4.0'), 'utf8');
+  updateGtkCss(GTK3_CSS, gtk3Css);
+  updateGtkCss(GTK4_CSS, gtk4Css);
 
   if (process.platform !== 'linux') {
-    return { ok: true, simulated: true, wallpaperPath, eraId, iconThemeName };
+    return { ok: true, simulated: true, wallpaperPath, eraId, iconThemeName, gtkThemeName };
   }
 
-  // Enable our live GNOME Shell Theme Engine extension (idempotent)
+  // Enable all 3 TeOS GNOME Shell 46 extensions (idempotent)
   await runCmd('gnome-extensions', ['enable', EXT_UUID]);
+  await runCmd('gnome-extensions', ['enable', BLUR_UUID]);
+  await runCmd('gnome-extensions', ['enable', CHROME_UUID]);
 
   const isTaskbar = Boolean(spec.taskbar || spec.styleKind === 'win10' || spec.styleKind === 'classic-3d');
 
@@ -1625,11 +1769,12 @@ async function applyEraToGnome(eraId, opts = {}) {
     ['set', 'org.gnome.desktop.background', 'picture-uri-dark', fileUri],
     ['set', 'org.gnome.desktop.background', 'picture-options', 'zoom'],
     ['set', 'org.gnome.desktop.interface', 'color-scheme', spec.dark ? 'prefer-dark' : 'default'],
-    ['set', 'org.gnome.desktop.interface', 'gtk-theme', spec.yaru || (spec.dark ? 'Yaru-dark' : 'Yaru')],
+    ['set', 'org.gnome.desktop.interface', 'gtk-theme', gtkThemeName],
     ['set', 'org.gnome.desktop.interface', 'icon-theme', iconThemeName],
     ['set', 'org.gnome.desktop.wm.preferences', 'button-layout', spec.buttonLayout],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'dock-position', spec.dockPosition],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'extend-height', String(isTaskbar ? true : spec.dockExtend)],
+    ['set', 'org.gnome.shell.extensions.dash-to-dock', 'show-show-apps-button', String(!isTaskbar)],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'show-apps-at-top', String(isTaskbar)],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'running-indicator-style', isTaskbar ? 'DASHES' : 'DOTS'],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'dock-fixed', String(isTaskbar)],
@@ -1662,6 +1807,8 @@ async function resetGnomeToDefault() {
     return { ok: true, simulated: true };
   }
   await runCmd('gnome-extensions', ['disable', EXT_UUID]);
+  await runCmd('gnome-extensions', ['disable', BLUR_UUID]);
+  await runCmd('gnome-extensions', ['disable', CHROME_UUID]);
   const resets = [
     ['reset', 'org.gnome.desktop.background', 'picture-uri'],
     ['reset', 'org.gnome.desktop.background', 'picture-uri-dark'],
@@ -1671,6 +1818,10 @@ async function resetGnomeToDefault() {
     ['reset', 'org.gnome.desktop.wm.preferences', 'button-layout'],
     ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'dock-position'],
     ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'extend-height'],
+    ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'show-show-apps-button'],
+    ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'show-apps-at-top'],
+    ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'running-indicator-style'],
+    ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'dock-fixed'],
     ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'dash-max-icon-size'],
     ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'transparency-mode'],
     ['reset', 'org.gnome.shell.extensions.dash-to-dock', 'custom-background-color'],
@@ -1686,6 +1837,7 @@ async function resetGnomeToDefault() {
 module.exports = {
   ERA_SPECS,
   MD3_PALETTES,
+  ensureAppleLogoSvg,
   ensureGnomeExtensionFiles,
   applyEraToGnome,
   resetGnomeToDefault
