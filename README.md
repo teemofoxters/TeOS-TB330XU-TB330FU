@@ -8,9 +8,10 @@
 
 ![Status](https://img.shields.io/badge/Status-Beta-FF8800?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux-FF8800?style=flat-square)
-![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-555555?style=flat-square)
-![Architecture](https://img.shields.io/badge/Architecture-ARM64-555555?style=flat-square)
-![GNOME](https://img.shields.io/badge/GNOME-46-555555?style=flat-square)
+![ARM](https://img.shields.io/badge/Architecture-ARM64-555555?style=flat-square)
+![PC](https://img.shields.io/badge/Architecture-x86__64-555555?style=flat-square)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%20%7C%2026.04-555555?style=flat-square)
+![GNOME](https://img.shields.io/badge/GNOME-46%20%7C%2050-555555?style=flat-square)
 
 [Скачать](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases) · [Установка](#установка) · [Issues](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/issues)
 
@@ -20,7 +21,7 @@
 
 ## О проекте
 
-**TeOS Mod Pack** — пакет системных модификаций для Ubuntu 24.04 ARM64, разработанный для планшетов Lenovo Tab M11.
+**TeOS Mod Pack** — пакет системных модификаций для Ubuntu, разработанный для планшетов Lenovo Tab M11, персональных компьютеров и ноутбуков.
 
 Модпак изменяет внешний вид GNOME, добавляет собственные элементы интерфейса, встроенные приложения и возможность переключения между различными эпохами дизайна операционных систем.
 
@@ -29,7 +30,24 @@ TeOS не является самостоятельным дистрибутив
 > [!NOTE]
 > Проект находится на стадии бета-тестирования. Некоторые функции могут работать нестабильно, а внешний вид и функциональность могут изменяться в следующих обновлениях.
 
+## Редакции TeOS
+
+TeOS развивается в двух редакциях, адаптированных под разные архитектуры и устройства.
+
+| | ARM Edition | PC Edition |
+| :--- | :--- | :--- |
+| Статус | Beta | Beta |
+| Устройства | Lenovo Tab M11 | ПК и ноутбуки |
+| Архитектура | ARM64 | x86_64 |
+| Базовая система | Ubuntu 24.04 LTS | Ubuntu 26.04 LTS |
+| Окружение | GNOME 46 | GNOME 50 |
+| Графический протокол | Wayland | Wayland |
+| Формат | Mod Pack | Mod Pack |
+| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest) | [PC Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-pc-beta.1) |
+
 ## Поддерживаемые устройства
+
+### ARM Edition
 
 | Характеристика | Значение |
 | :--- | :--- |
@@ -40,9 +58,21 @@ TeOS не является самостоятельным дистрибутив
 | Окружение | GNOME 46 |
 | Графический протокол | Wayland |
 
-Модпак разработан на базе порта [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu).
+ARM Edition разработана на базе порта [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu).
 
-Работа на других устройствах не гарантируется.
+### PC Edition
+
+| Характеристика | Значение |
+| :--- | :--- |
+| Устройства | ПК и ноутбуки |
+| Архитектура | x86_64 |
+| Базовая система | Ubuntu 26.04 LTS |
+| Окружение | GNOME 50 |
+| Графический протокол | Wayland |
+
+PC Edition представляет собой адаптацию TeOS для настольных компьютеров с поддержкой нативного Electron x86_64 Runtime и автоматическим установщиком.
+
+Работа на других устройствах и конфигурациях не гарантируется.
 
 ## Эпохи оформления
 
@@ -73,6 +103,7 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 - Кастомизация панелей, доков и меню приложений.
 - Собственные меню Start, Launchpad и App Drawer.
 - Сенсорная прокрутка и поиск приложений.
+- Адаптация управления под мышь и клавиатуру в PC Edition.
 - Поддержка GTK3, GTK4 и libadwaita.
 - Различные наборы системных иконок.
 - Metro Start Screen с четырьмя размерами плиток.
@@ -90,12 +121,23 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 - Мониторинг оперативной памяти.
 - Отображение времени работы системы.
 
+Доступность отдельных функций зависит от оборудования и редакции TeOS.
+
 ### Персонализация
 
 - Импорт и экспорт профилей `.teosprofile`.
 - Изменение системного оформления.
 - Переключение между эпохами.
 - Возможность сброса оформления GNOME.
+
+### TeOS Store
+
+Встроенный магазин приложений, представленный в PC Edition.
+
+- Поддержка Flatpak.
+- Установка приложений из Flathub.
+- Нативный интерфейс GTK.
+- Интеграция с окружением рабочего стола.
 
 ## Встроенные приложения
 
@@ -104,27 +146,34 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 | TeOS Shell | 1.0 (X) | Управление оформлением |
 | TeOS Browser | 1.0 X Remake | Веб-браузер |
 | TeOS Notepad | 1.0 (X) | Текстовый редактор |
+| TeOS Store | Beta | Магазин приложений (PC Edition) |
 
-Приложения используют общий Electron 45.3.3 ARM64 Runtime через жёсткие ссылки.
+Приложения TeOS Shell, Browser и Notepad используют Electron 45.3.3 Runtime.
 
-Общий размер пакета составляет около 282 МБ.
+В ARM Edition используется общий ARM64 Runtime через жёсткие ссылки. Общий размер пакета составляет около 282 МБ.
+
+В PC Edition нативный x86_64 Runtime загружается автоматически во время установки.
 
 ## Системный брендинг
 
 Модпак изменяет визуальную идентификацию Ubuntu:
 
-- Название системы — `TeOS 1.0 (X)`.
+- Название системы — `TeOS 1.0 (X)` или `TeOS 1.0 PC Beta`.
 - Логотип TeOS в разделе «О системе».
 - Светлый и тёмный варианты логотипа.
-- ASCII-логотип для Fastfetch и Neofetch.
+- ASCII-логотип для Fastfetch и Neofetch в ARM Edition.
 - Изменение `/etc/os-release` с сохранением идентификаторов Ubuntu.
 
-Исходные файлы брендинга сохраняются с суффиксом `*.ubuntu-backup`.
+В ARM Edition исходные файлы брендинга сохраняются с суффиксом `*.ubuntu-backup`.
+
+В PC Edition установщик создаёт резервные копии основных изменяемых компонентов.
 
 ## Установка
 
 > [!WARNING]
 > Перед установкой рекомендуется создать резервную копию системы. TeOS Mod Pack находится на стадии бета-тестирования.
+
+### ARM Edition
 
 Для установки необходима Ubuntu 24.04 ARM64 с GNOME 46.
 
@@ -142,12 +191,43 @@ bash install-teos.sh teos-1.0-arm64.tar.gz
 
 Затем откройте TeOS Shell и выберите необходимое оформление.
 
+### PC Edition
+
+Для установки необходима Ubuntu 26.04 x86_64 с GNOME 50.
+
+```bash
+curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/download/v1.0-pc-beta.1/install-teos-pc.sh
+
+bash install-teos-pc.sh
+```
+
+Автоматический установщик загрузит архив модпака, установит необходимые зависимости, Electron Runtime, встроенные приложения и применит системный брендинг.
+
+После завершения установки повторно войдите в графическую сессию и откройте TeOS Shell.
+
+> [!IMPORTANT]
+> PC Edition находится на ранней стадии бета-тестирования. Автоматический установщик и совместимость отдельных компонентов ещё проходят проверку.
+
 ## Сборка из исходников
+
+### ARM Edition
 
 ```bash
 npm install
 CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 ```
+
+### PC Edition
+
+На текущем этапе PC Edition распространяется в виде готового модпака с автоматическим установщиком.
+
+## Планы развития
+
+- Дальнейшее развитие ARM Edition.
+- Улучшение совместимости PC Edition.
+- Оптимизация производительности.
+- Улучшение системного оформления.
+- Подготовка самостоятельного ISO-образа TeOS для ПК.
 
 ## Обратная связь
 
@@ -155,8 +235,10 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 
 При создании обращения укажите:
 
-- Модель устройства.
+- Редакцию TeOS (ARM / PC).
+- Модель устройства или характеристики компьютера.
 - Версию модпака.
+- Версию Ubuntu и GNOME.
 - Используемую тему.
 - Описание ошибки.
 - Шаги для воспроизведения.
@@ -173,6 +255,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 
 - [tb330xu-ubuntu](https://github.com/teemofoxters/tb330xu-ubuntu) — базовый порт Ubuntu для Lenovo Tab M11.
 - Сообщество GNOME и разработчики открытого программного обеспечения.
+- Разработчики Electron, GTK и Flatpak.
 - Участники бета-тестирования TeOS Mod Pack.
 
 ---
@@ -180,6 +263,8 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 <div align="center">
 
 **TeOS Mod Pack 1.0 (X)**
+
+**ARM Edition · PC Edition**
 
 That's Evolution OS
 
