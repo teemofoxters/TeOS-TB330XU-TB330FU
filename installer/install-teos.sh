@@ -7,7 +7,7 @@ APP_DIR="$HOME/.local/share/applications"
 WP_DIR="$HOME/.local/share/teos/wallpapers"
 EXT_ROOT="$HOME/.local/share/gnome-shell/extensions"
 EXT_DIR="$EXT_ROOT/teos-theme-engine@teos"
-RELEASE_BASE="https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest/download"
+RELEASE_BASE="https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/download/v1.0-beta3-update01"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 TAR_FILE="${1:-$HOME/teos-1.0-arm64.tar.gz}"
@@ -16,7 +16,7 @@ if [ ! -f "$TAR_FILE" ]; then
   curl -fSL "$RELEASE_BASE/teos-1.0-arm64.tar.gz" -o "$TAR_FILE"
 fi
 
-echo "==> [1/6] Installing TeOS 1.0 Beta 3 Suite (Shell 2.0 + Browser + Notepad ARM64) into $TEOS_OPT ..."
+echo "==> [1/6] Installing TeOS 1.0 Beta 3 SP1 Suite (Shell 2.0 + Browser + Notepad ARM64) into $TEOS_OPT ..."
 mkdir -p "$TEOS_OPT" "$ICON_DIR" "$APP_DIR" "$WP_DIR" "$EXT_ROOT" "$EXT_DIR" \
   "$HOME/.local/bin" "$HOME/.local/share/teos" "$HOME/.local/share/themes" \
   "$HOME/.local/share/icons/hicolor/scalable/apps"
@@ -52,6 +52,14 @@ elif [ -f "$TEOS_OPT/extras/extension.js" ]; then
 fi
 if [ -f "$TEOS_OPT/extras/apple-logo.svg" ]; then
   cp "$TEOS_OPT/extras/apple-logo.svg" "$HOME/.local/share/teos/apple-logo.svg"
+fi
+if [ -d "$TEOS_OPT/extras/start-icons" ]; then
+  mkdir -p "$HOME/.local/share/teos/start-icons"
+  cp -R "$TEOS_OPT/extras/start-icons/." "$HOME/.local/share/teos/start-icons/"
+fi
+if [ -d "$TEOS_OPT/extras/live" ]; then
+  mkdir -p "$HOME/.local/share/teos/live"
+  cp -R "$TEOS_OPT/extras/live/." "$HOME/.local/share/teos/live/"
 fi
 
 # Install TeOS-Windows81 icon theme from archive
@@ -223,7 +231,7 @@ ${c1}    ██   ${c3}██║   ██║╚════██║${c1}       
 ${c1}    ██   ${c3}╚██████╔╝███████║${c1}        ██
 ${c1}    ██    ${c3}╚═════╝ ╚══════╝${c1}        ██
 ${c1}     ▀█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄█▀
-${c2}     TeOS 1.0 Beta 3 · Build 02
+${c2}      TeOS 1.0 Beta 3 SP1
 EOF
 
 cat > "$HOME/.config/fastfetch/teos-ascii.txt" << 'EOF'
@@ -242,7 +250,7 @@ cat > "$HOME/.config/fastfetch/teos-ascii.txt" << 'EOF'
     ██   ╚██████╔╝███████║        ██
     ██    ╚═════╝ ╚══════╝        ██
      ▀█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄█▀
-     TeOS 1.0 Beta 3 · Build 02
+      TeOS 1.0 Beta 3 SP1
 EOF
 
 if command -v neofetch >/dev/null 2>&1 && [ ! -f "$HOME/.config/neofetch/config.conf" ]; then
@@ -290,7 +298,7 @@ subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'favorite-apps', repr(mer
 PYEOF
 fi
 
-echo "==> [6/6] Rebranding OS identity to TeOS 1.0 Beta 3 (Build 02) (optional sudo, safe for GDM3/Ubuntu)..."
+echo "==> [6/6] Rebranding OS identity to TeOS 1.0 Beta 3 SP1 (optional sudo, safe for GDM3/Ubuntu)..."
 if command -v sudo >/dev/null 2>&1; then
   sudo bash -c "
     [ -f /etc/os-release ] && [ ! -f /etc/os-release.ubuntu-backup ] && cp -a /etc/os-release /etc/os-release.ubuntu-backup
@@ -306,10 +314,10 @@ if command -v sudo >/dev/null 2>&1; then
       python3 '$TEOS_OPT/extras/tools/sync-branding.py' '$TEOS_OPT/extras/RELEASE.json'
     else
       cat > /etc/os-release << 'OREF'
-PRETTY_NAME=\"TeOS 1.0 Beta 3 Build 02\"
+PRETTY_NAME=\"TeOS 1.0 Beta 3 SP1\"
 NAME=\"TeOS\"
 VERSION_ID=\"1.0\"
-VERSION=\"1.0 Beta 3 Build 02\"
+VERSION=\"1.0 Beta 3 SP1\"
 VERSION_CODENAME=noble
 ID=ubuntu
 ID_LIKE=debian
@@ -322,9 +330,9 @@ OREF
 DISTRIB_ID=TeOS
 DISTRIB_RELEASE=1.0
 DISTRIB_CODENAME=noble
-DISTRIB_DESCRIPTION=\"TeOS 1.0 Beta 3 Build 02\"
+DISTRIB_DESCRIPTION=\"TeOS 1.0 Beta 3 SP1\"
 LREF
   " || true
 fi
 
-echo "==> TeOS 1.0 Beta 3 (ARM64) installed! Log out / reboot once to activate all 4 GNOME Shell 46 extensions."
+echo "==> TeOS 1.0 Beta 3 ARM64 SP1 installed! Log out / reboot once to activate all 4 GNOME Shell 46 extensions."

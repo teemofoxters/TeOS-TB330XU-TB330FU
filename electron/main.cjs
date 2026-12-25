@@ -14,6 +14,8 @@ const DEFAULT_STATE = {
   md3Palette: 'ocean',
   ios26IconMode: 'default',
   fluentMode: 'win11',
+  accentColor: '',
+  classicStartStyle: '2000',
   legacyMode: false,
   autoApplyGnome: true,
   language: 'ru'
@@ -276,8 +278,17 @@ ipcMain.handle('system:launch-app', (_e, appId) => {
   return launchDetached(entry[0], entry[1]);
 });
 
-ipcMain.handle('gnome:apply-era', async (_e, { eraId, md3Palette, ios26IconMode, fluentMode, prideMode }) => {
-  return applyEraToGnome(eraId, { md3Palette, ios26IconMode, fluentMode, metroMode: loadState().metroModes?.[eraId], prideMode });
+ipcMain.handle('gnome:apply-era', async (_e, { eraId, md3Palette, ios26IconMode, fluentMode, prideMode, accentColor, classicStartStyle } = {}) => {
+  const cur = loadState();
+  return applyEraToGnome(eraId || cur.era, {
+    md3Palette: md3Palette ?? cur.md3Palette,
+    ios26IconMode: ios26IconMode ?? cur.ios26IconMode,
+    fluentMode: fluentMode ?? cur.fluentMode,
+    metroMode: cur.metroModes?.[eraId || cur.era],
+    prideMode: prideMode ?? cur.prideMode,
+    accentColor: accentColor !== undefined ? accentColor : (cur.accentColor || ''),
+    classicStartStyle: classicStartStyle !== undefined ? classicStartStyle : (cur.classicStartStyle || '2000')
+  });
 });
 
 ipcMain.handle('gnome:reset', async () => {
@@ -298,6 +309,9 @@ ipcMain.handle('profile:export', async (_e, state) => {
     theme: state.era,
     md3Palette: state.md3Palette,
     ios26IconMode: state.ios26IconMode,
+    fluentMode: state.fluentMode || 'win11',
+    accentColor: state.accentColor || '',
+    classicStartStyle: state.classicStartStyle || '2000',
     legacyMode: !!state.legacyMode,
     language: state.language || 'ru'
   };
@@ -320,6 +334,9 @@ ipcMain.handle('profile:import', async () => {
       era,
       md3Palette: raw.md3Palette || 'violet',
       ios26IconMode: raw.ios26IconMode || 'default',
+      fluentMode: raw.fluentMode || 'win11',
+      accentColor: /^#[0-9a-fA-F]{6}$/.test(raw.accentColor || '') ? raw.accentColor : '',
+      classicStartStyle: ['9x', '2000', 'xp', '7'].includes(raw.classicStartStyle) ? raw.classicStartStyle : '2000',
       legacyMode: Boolean(raw.legacyMode || era === 'teos-legacy')
     });
     return { ok: true, state: next };

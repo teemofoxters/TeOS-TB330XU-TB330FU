@@ -150,6 +150,11 @@ export default class TeosDesktopChromeExtension extends Extension {
     this._appLabel = null;
     this._monitorsChangedId = null;
 
+    this._liveActors = [];
+    this._liveTick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+      try { this._updateLivePride(); } catch(e) { this._clearLivePride(); logError(e); }
+      return GLib.SOURCE_CONTINUE;
+    });
     this._applyChrome();
     try {
       this._mon = this._metaFile.monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -460,6 +465,49 @@ export default class TeosDesktopChromeExtension extends Extension {
     return null;
   }
 
+  _usesDockButton(era) {
+    if (!era) return false;
+    const e = String(era);
+    return e.startsWith('pride-') || [
+      'win-classic', 'win-aero', 'win-fluent', 'win8-classic', 'win8-reborn',
+      'serenity-os', 'osx-mavericks', 'osx-yosemite', 'ios-7', 'ios-26'
+    ].includes(e);
+  }
+
+  _resolveDockIcon(meta) {
+    const era = String(meta.eraId || 'win-classic');
+    const dir = GLib.build_filenamev([this._baseDir, 'start-icons']);
+    const pick = (fname, w, h, extraStyle = '', iconW = 0, iconH = 0, label = 'Start') => {
+      const full = GLib.build_filenamev([dir, fname]);
+      if (!GLib.file_test(full, GLib.FileTest.EXISTS)) return null;
+      return { path: full, w, h, extraStyle, iconW, iconH, label };
+    };
+    if (era === 'win8-classic' || (era === 'win-fluent' && (meta.fluentMode === 'win10' || meta.layout === 'win10'))) {
+      return pick('start-win8.png', 44, 38, 'background-color: transparent; border-radius: 0px;', 26, 26, 'Start');
+    }
+    if (era === 'win8-reborn' || era === 'win-fluent') {
+      return pick('start-win11.png', 44, 38, 'background-color: transparent; border-radius: 8px;', 28, 28, 'Start');
+    }
+    if (era === 'win-aero') {
+      return pick('start-aero.png', 44, 44, 'background-color: transparent; border-radius: 999px;', 40, 40, 'Start');
+    }
+    if (era === 'win-classic') {
+      const allowed = ['9x', '2000', 'xp', '7'];
+      const st = allowed.includes(meta.classicStartStyle) ? meta.classicStartStyle : '2000';
+      return pick(\`start-classic-\${st}.png\`, 94, 38, 'background-color: transparent; border: none; border-radius: 0px;', 0, 0, 'Start');
+    }
+    if (era === 'osx-mavericks') {
+      return pick('launchpad-mavericks.png', 46, 46, 'background-color: transparent; border: none; border-radius: 999px;', 42, 42, 'Launchpad');
+    }
+    if (era === 'osx-yosemite' || era === 'ios-7') {
+      return pick('launchpad-yosemite.png', 46, 46, 'background-color: transparent; border: none; border-radius: 999px;', 42, 42, 'Launchpad');
+    }
+    if (era === 'ios-26') {
+      return pick('launchpad-ios26.png', 46, 46, 'background-color: transparent; border: none; border-radius: 12px;', 42, 42, 'Launchpad');
+    }
+    return null;
+  }
+
   _scheduleAttach(delayMs) {
     const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
       this._attachTimers = this._attachTimers.filter((t) => t !== id);
@@ -488,7 +536,7 @@ export default class TeosDesktopChromeExtension extends Extension {
         this._dashDestroyId = null;
         // Re-create & attach after ubuntu-dock rebuilds its container
         const meta = this._readMeta();
-        if (meta && (String(meta.eraId).startsWith('pride-') || ['win-classic', 'win-aero', 'win-fluent', 'win8-classic', 'win8-reborn', 'serenity-os'].includes(meta.eraId))) {
+        if (meta && this._usesDockButton(meta.eraId)) {
           this._winStartBtn = null;
           const rebuildId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
             this._attachTimers = this._attachTimers.filter((t) => t !== rebuildId);
@@ -508,16 +556,25 @@ export default class TeosDesktopChromeExtension extends Extension {
     const isClassic = era === 'win-classic' || era === 'serenity-os';
     const isAero = era === 'win-aero';
     const pride = era.startsWith('pride-');
-    const label = pride ? '' : isClassic ? '⊞ Start' : (isAero ? '❖' : '⊞');
-    const btnW = isClassic ? 88 : 44;
-    const btnH = 38;
-    const bg = pride ? 'background-color: rgba(128,128,128,0.25); color: inherit; border-radius: 12px;' : isClassic
-      ? 'background-color: #d4d0c8; color: #000000; border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #404040; border-bottom: 2px solid #404040; border-radius: 0px;'
-      : isAero
-        ? 'background-gradient-direction: vertical; background-gradient-start: #58b8ff; background-gradient-end: #0a4f96; color: #ffffff; border: 2px solid rgba(255,255,255,0.85); border-radius: 999px; box-shadow: 0 0 12px rgba(56,189,248,0.75);'
-        : era === 'win-fluent' && meta.layout === 'fluent'
-          ? 'background-color: #0067c0; color: #ffffff; border-radius: 8px;'
-          : 'background-color: rgba(0, 120, 215, 0.94); color: #ffffff; border-radius: 0px;';
+    const iconInfo = !pride && era !== 'serenity-os' ? this._resolveDockIcon(meta) : null;
+    const isMacOrIos = ['osx-mavericks', 'osx-yosemite', 'ios-7', 'ios-26'].includes(era);
+
+    const btnW = iconInfo ? iconInfo.w : (isClassic ? 88 : 44);
+    const btnH = iconInfo ? iconInfo.h : 38;
+    const label = (pride || iconInfo) ? '' : isClassic ? '⊞ Start' : (isAero ? '❖' : '⊞');
+    const bg = iconInfo
+      ? (iconInfo.iconW === 0
+          ? \`background-image: url("file://\${iconInfo.path}"); background-size: contain; background-repeat: no-repeat; background-position: center; \${iconInfo.extraStyle}\`
+          : iconInfo.extraStyle)
+      : pride
+        ? 'background-color: rgba(128,128,128,0.25); color: inherit; border-radius: 12px;'
+        : isClassic
+          ? 'background-color: #d4d0c8; color: #000000; border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #404040; border-bottom: 2px solid #404040; border-radius: 0px;'
+          : isAero
+            ? 'background-gradient-direction: vertical; background-gradient-start: #58b8ff; background-gradient-end: #0a4f96; color: #ffffff; border: 2px solid rgba(255,255,255,0.85); border-radius: 999px; box-shadow: 0 0 12px rgba(56,189,248,0.75);'
+            : era === 'win-fluent' && meta.layout === 'fluent'
+              ? \`background-color: \${meta.accentColor || '#0067c0'}; color: #ffffff; border-radius: 8px;\`
+              : \`background-color: \${meta.accentColor || 'rgba(0, 120, 215, 0.94)'}; color: #ffffff; border-radius: 0px;\`;
 
     this._winStartBtn = new St.Button({
       label,
@@ -529,11 +586,21 @@ export default class TeosDesktopChromeExtension extends Extension {
       y_align: Clutter.ActorAlign.CENTER,
       width: btnW,
       height: btnH,
-      style: bg + ' margin-left: 6px; margin-right: 8px; font-weight: 800; font-size: ' + (isClassic ? '14px' : '18px') + ';'
+      style: bg + ' margin-left: 6px; margin-right: 8px; padding: 0px; font-weight: 800; font-size: ' + (isClassic ? '14px' : '18px') + ';'
     });
 
-    // TeOS grid icon v2
-    if (pride) {
+    if (iconInfo && iconInfo.iconW > 0) {
+      const iconActor = new St.Widget({
+        width: iconInfo.iconW,
+        height: iconInfo.iconH,
+        reactive: false,
+        style: \`background-image: url("file://\${iconInfo.path}"); background-size: contain; background-repeat: no-repeat; background-position: center;\`
+      });
+      this._winStartBtn.set_child(iconActor);
+      this._winStartBtn.set_accessible_name(iconInfo.label);
+    } else if (iconInfo) {
+      this._winStartBtn.set_accessible_name(iconInfo.label);
+    } else if (pride) {
       const grid = new St.BoxLayout({vertical: true, style: 'spacing: 3px;'});
       for (let y = 0; y < 3; y++) {
         const row = new St.BoxLayout({style: 'spacing: 3px;'});
@@ -552,12 +619,12 @@ export default class TeosDesktopChromeExtension extends Extension {
       this._toggleStartMenu('bottom');
     });
     this._winStartBtn.connect('button-press-event', () => {
-      if (pride) return Clutter.EVENT_PROPAGATE;
+      if (pride || isMacOrIos) return Clutter.EVENT_PROPAGATE;
       this._toggleStartMenu('bottom');
       return Clutter.EVENT_STOP;
     });
     this._winStartBtn.connect('touch-event', (_a, ev) => {
-      if (pride) return Clutter.EVENT_PROPAGATE;
+      if (pride || isMacOrIos) return Clutter.EVENT_PROPAGATE;
       if (ev.type() === Clutter.EventType.TOUCH_END) {
         this._toggleStartMenu('bottom');
         return Clutter.EVENT_STOP;
@@ -609,14 +676,48 @@ export default class TeosDesktopChromeExtension extends Extension {
 
     if (era === 'osx-mavericks' || era === 'osx-yosemite' || era === 'macos-9') {
       this._buildMacMenuBar();
-    } else if (era.startsWith('pride-') || era === 'win-classic' || era === 'win-aero' || era === 'win-fluent' || era === 'win8-classic' || era === 'win8-reborn' || era === 'serenity-os') {
+    }
+    if (this._usesDockButton(era)) {
       this._buildWinBottomStart(meta);
     } else if (era === 'md3') {
       this._buildPixelDesktopWidget();
     }
   }
 
+  _clearLivePride() {
+    for (const a of this._liveActors || []) a.destroy();
+    this._liveActors = [];
+    this._liveSignature = '';
+  }
+  _updateLivePride() {
+    let cfg;
+    try { const [ok,bytes]=GLib.file_get_contents(GLib.build_filenamev([this._baseDir,'live-pride.json'])); if(ok) cfg=JSON.parse(new TextDecoder().decode(bytes)); } catch {}
+    const id=String(cfg?.id||'').replace(/^pride-/,'');
+    if(!/^[a-z0-9-]+$/.test(id)||id==='off'||!Main.layoutManager._backgroundGroup){this._clearLivePride();return;}
+    const mode=cfg.mode==='light'?'light':'dark';
+    const fileName=id+'-'+mode+'.svg';
+    const armPath=GLib.build_filenamev([GLib.get_home_dir(),'.local','share','teos','live',fileName]);
+    const pcPath=GLib.build_filenamev([GLib.get_home_dir(),'TeOS-PC','beta2-pc-r2','electron','shell2','assets','live',fileName]);
+    const path=GLib.file_test(armPath,GLib.FileTest.EXISTS)?armPath:pcPath;
+    if(!GLib.file_test(path,GLib.FileTest.EXISTS)){this._clearLivePride();return;}
+    const monitors=Main.layoutManager.monitors;
+    const sig=JSON.stringify([path,monitors.map(m=>[m.x,m.y,m.width,m.height])]);
+    if(sig!==this._liveSignature){
+      this._clearLivePride();this._liveSignature=sig;
+      for(const m of monitors){
+        const a=new St.Widget({x:m.x,y:m.y,width:m.width,height:m.height,reactive:false,clip_to_allocation:true});
+        const layer=new St.Widget({x:-m.width*.12,y:-m.height*.12,width:m.width*1.24,height:m.height*1.24,reactive:false,style:\`background-image:url("\${path}");background-size:cover;\`});
+        a.add_child(layer);Main.layoutManager._backgroundGroup.add_child(a);this._liveActors.push(a);
+      }
+    }
+    if(Main.sessionMode.isLocked||monitors.some(m=>m.inFullscreen)||!St.Settings.get().enable_animations||cfg.speed===0)return;
+    const t=GLib.get_monotonic_time()/1000000*(Number(cfg.speed)||40)/100;
+    for(const a of this._liveActors){const layer=a.get_first_child();layer.ease({translation_x:a.width*.065*Math.sin(t*.23),translation_y:a.height*.065*Math.cos(t*.19),duration:1000,mode:Clutter.AnimationMode.LINEAR});}
+  }
   disable() {
+    if(this._liveTick) GLib.source_remove(this._liveTick);
+    this._liveTick=0;
+    this._clearLivePride();
     if (this._mon && this._monId) {
       this._mon.disconnect(this._monId);
       this._mon.cancel();

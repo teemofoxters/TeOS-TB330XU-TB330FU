@@ -157,6 +157,38 @@ export default class TeosThemeEngineExtension extends Extension {
     }
   }
 
+  _metroConfigPath() {
+    return GLib.build_filenamev([this._baseDir, 'metro-tiles.json']);
+  }
+
+  _loadMetroConfig() {
+    const empty = { order: [], sizes: {}, colors: {}, hidden: [] };
+    try {
+      const p = this._metroConfigPath();
+      if (!GLib.file_test(p, GLib.FileTest.EXISTS)) return empty;
+      const [ok, bytes] = GLib.file_get_contents(p);
+      if (!ok) return empty;
+      const d = JSON.parse(new TextDecoder().decode(bytes));
+      return {
+        order: Array.isArray(d.order) ? d.order : [],
+        sizes: d.sizes && typeof d.sizes === 'object' ? d.sizes : {},
+        colors: d.colors && typeof d.colors === 'object' ? d.colors : {},
+        hidden: Array.isArray(d.hidden) ? d.hidden : []
+      };
+    } catch {
+      return empty;
+    }
+  }
+
+  _saveMetroConfig(cfg) {
+    try {
+      GLib.mkdir_with_parents(this._baseDir, 0o755);
+      GLib.file_set_contents(this._metroConfigPath(), JSON.stringify(cfg, null, 2));
+    } catch (e) {
+      logError(e, 'TeOS save metro-tiles.json error');
+    }
+  }
+
   _getAllApps(query = '') {
     const q = (query || '').trim().toLowerCase();
     const appSys = Shell.AppSystem.get_default();
@@ -167,8 +199,9 @@ export default class TeosThemeEngineExtension extends Extension {
         const name = info.get_name() || '';
         const desc = info.get_description() || '';
         if (q && !name.toLowerCase().includes(q) && !desc.toLowerCase().includes(q)) continue;
-        const shellApp = appSys.lookup_app(info.get_id());
-        list.push({ info, shellApp, name });
+        const id = info.get_id() || name;
+        const shellApp = appSys.lookup_app(id);
+        list.push({ id, info, shellApp, name });
       } catch {}
     }
     return list.sort((a, b) => a.name.localeCompare(b.name));
@@ -186,6 +219,7 @@ export default class TeosThemeEngineExtension extends Extension {
   }
 
   _activateEntry(entry) {
+    if (this._suppressLaunchUntil && GLib.get_monotonic_time() < this._suppressLaunchUntil) return;
     this._closeLauncher();
     try {
       if (entry.shellApp) entry.shellApp.activate();
@@ -198,16 +232,184 @@ export default class TeosThemeEngineExtension extends Extension {
   _enableTouchScroll(scrollView, horizontal = false) {
     let active = false;
     let dragging = false;
+    let isTouch = false;
+    let activeSlot = null;
+    let pressedActor = null;
     let startX = 0;
     let startY = 0;
     let startVal = 0;
+    let lastPos = 0;
+    let lastTime = 0;
+    let velocity = 0;
+    let stageCaptureId = 0;
+    let suppressClickUntil = 0;
+
+    const getAdj = () => {
+      const child = typeof scrollView.get_child === 'function' ? scrollView.get_child() : null;
+      if (horizontal) {
+        return scrollView.hadjustment
+          ?? child?.hadjustment
+          ?? scrollView.get_hscroll_bar?.()?.get_adjustment?.()
+          ?? null;
+      }
+      return scrollView.vadjustment
+        ?? child?.vadjustment
+        ?? scrollView.get_vscroll_bar?.()?.get_adjustment?.()
+        ?? null;
+    };
+
+    const getSlot = (event) => {
+      try {
+        const seq = event.get_event_sequence?.();
+        if (!seq) return null;
+        return typeof seq.get_slot === 'function' ? seq.get_slot() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const isEmulatedPointer = (event) => {
+      const flag = Clutter.EventFlags?.FLAG_POINTER_EMULATED;
+      if (!flag || typeof event.get_flags !== 'function') return false;
+      return Boolean(event.get_flags() & flag);
+    };
+
+    const releasePressedButtons = () => {
+      let actor = pressedActor;
+      while (actor && actor !== scrollView) {
+        if (actor instanceof St.Button) {
+          try { actor.fake_release?.(); } catch {}
+          try { actor.remove_style_pseudo_class?.('active'); } catch {}
+        }
+        actor = typeof actor.get_parent === 'function' ? actor.get_parent() : null;
+      }
+      pressedActor = null;
+    };
+
+    const detachStage = () => {
+      if (stageCaptureId) {
+        try { global.stage.disconnect(stageCaptureId); } catch {}
+        stageCaptureId = 0;
+      }
+    };
+
+    const finishGesture = (cancelled = false) => {
+      const wasDragging = dragging;
+      const v = velocity;
+      active = false;
+      dragging = false;
+      isTouch = false;
+      activeSlot = null;
+      pressedActor = null;
+      velocity = 0;
+      detachStage();
+
+      if (wasDragging) {
+        const now = GLib.get_monotonic_time();
+        suppressClickUntil = now + 300000;
+        this._suppressLaunchUntil = now + 300000;
+        if (!cancelled && Math.abs(v) > 0.15) {
+          const adj = getAdj();
+          if (adj) {
+            const maxVal = Math.max(adj.lower, adj.upper - adj.page_size);
+            const target = Math.round(Math.max(adj.lower, Math.min(maxVal, adj.value - v * 220)));
+            try {
+              adj.remove_transition?.('value');
+              if (typeof adj.ease === 'function') {
+                adj.ease({ value: target, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_CUBIC });
+              } else {
+                adj.value = target;
+              }
+            } catch {
+              adj.value = target;
+            }
+            scrollView.queue_redraw();
+          }
+        }
+      }
+      return wasDragging;
+    };
+
+    const handleMove = (event) => {
+      const [x, y] = event.get_coords();
+      const pos = horizontal ? x : y;
+      const delta = horizontal ? (x - startX) : (y - startY);
+      const now = GLib.get_monotonic_time();
+
+      if (!dragging && Math.abs(delta) > 8) {
+        dragging = true;
+        releasePressedButtons();
+      }
+      if (dragging) {
+        const adj = getAdj();
+        if (adj) {
+          const maxVal = Math.max(adj.lower, adj.upper - adj.page_size);
+          adj.value = Math.round(Math.max(adj.lower, Math.min(maxVal, startVal - delta)));
+        }
+        scrollView.queue_redraw();
+        const dtMs = (now - lastTime) / 1000;
+        if (dtMs > 0 && dtMs < 150) {
+          const instV = (pos - lastPos) / dtMs;
+          velocity = velocity * 0.4 + instV * 0.6;
+        }
+        lastPos = pos;
+        lastTime = now;
+        return Clutter.EVENT_STOP;
+      }
+      return Clutter.EVENT_PROPAGATE;
+    };
+
+    const onStageEvent = (_actor, event) => {
+      if (!active) {
+        detachStage();
+        return Clutter.EVENT_PROPAGATE;
+      }
+      const type = event.type();
+      if (isTouch) {
+        if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.MOTION || type === Clutter.EventType.BUTTON_RELEASE) {
+          if (isEmulatedPointer(event)) return dragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+        if (type === Clutter.EventType.TOUCH_UPDATE) {
+          const slot = getSlot(event);
+          if (activeSlot !== null && slot !== null && slot !== activeSlot) return Clutter.EVENT_PROPAGATE;
+          return handleMove(event);
+        }
+        if (type === Clutter.EventType.TOUCH_END || type === Clutter.EventType.TOUCH_CANCEL) {
+          const slot = getSlot(event);
+          if (activeSlot !== null && slot !== null && slot !== activeSlot) return Clutter.EVENT_PROPAGATE;
+          const wasDragging = finishGesture(type === Clutter.EventType.TOUCH_CANCEL);
+          return wasDragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+      } else {
+        if (type === Clutter.EventType.MOTION) {
+          if (isEmulatedPointer(event)) return dragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+          return handleMove(event);
+        }
+        if (type === Clutter.EventType.BUTTON_RELEASE) {
+          if (isEmulatedPointer(event)) return dragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+          const wasDragging = finishGesture(false);
+          return wasDragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+      }
+      return Clutter.EVENT_PROPAGATE;
+    };
 
     scrollView.set_reactive(true);
+    scrollView.connect('destroy', () => {
+      detachStage();
+      active = false;
+      dragging = false;
+      pressedActor = null;
+    });
+
     scrollView.connect('captured-event', (_actor, event) => {
       const type = event.type();
+      const now = GLib.get_monotonic_time();
+
       if (type === Clutter.EventType.SCROLL) {
-        const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
+        const adj = getAdj();
         if (adj) {
+          try { adj.remove_transition?.('value'); } catch {}
           const dir = event.get_scroll_direction();
           let delta = 0;
           if (dir === Clutter.ScrollDirection.SMOOTH) {
@@ -215,45 +417,351 @@ export default class TeosThemeEngineExtension extends Extension {
             delta = horizontal ? (dx || dy) : dy;
           } else if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) delta = -1;
           else if (dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT) delta = 1;
-          adj.value = Math.max(adj.lower, Math.min(Math.max(adj.lower, adj.upper - adj.page_size), adj.value + delta * 80));
+          const maxVal = Math.max(adj.lower, adj.upper - adj.page_size);
+          adj.value = Math.round(Math.max(adj.lower, Math.min(maxVal, adj.value + delta * 80)));
+          scrollView.queue_redraw();
         }
         return Clutter.EVENT_STOP;
       }
+
+      if (now < suppressClickUntil && (type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END)) {
+        if (type === Clutter.EventType.BUTTON_RELEASE && isEmulatedPointer(event)) return Clutter.EVENT_STOP;
+      }
+
+      if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.MOTION || type === Clutter.EventType.BUTTON_RELEASE) {
+        if ((isTouch || now < suppressClickUntil) && isEmulatedPointer(event)) {
+          return (dragging || now < suppressClickUntil) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+      }
+
       if (type === Clutter.EventType.BUTTON_PRESS && event.get_button() !== 1) return Clutter.EVENT_PROPAGATE;
+
       if (type === Clutter.EventType.TOUCH_BEGIN || type === Clutter.EventType.BUTTON_PRESS) {
+        if (active) return Clutter.EVENT_PROPAGATE;
         const [x, y] = event.get_coords();
-        const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
+        const adj = getAdj();
+        if (adj) {
+          try { adj.remove_transition?.('value'); } catch {}
+        }
         active = true;
         dragging = false;
+        isTouch = type === Clutter.EventType.TOUCH_BEGIN;
+        activeSlot = isTouch ? getSlot(event) : null;
+        pressedActor = typeof event.get_source === 'function' ? event.get_source() : null;
         startX = x;
         startY = y;
+        lastPos = horizontal ? x : y;
+        lastTime = now;
+        velocity = 0;
         startVal = adj ? adj.value : 0;
+        detachStage();
+        stageCaptureId = global.stage.connect('captured-event', onStageEvent);
         return Clutter.EVENT_PROPAGATE;
       }
-      if (active && (type === Clutter.EventType.TOUCH_UPDATE || type === Clutter.EventType.MOTION)) {
-        const [x, y] = event.get_coords();
-        const delta = horizontal ? (x - startX) : (y - startY);
-        if (!dragging && Math.abs(delta) > 10) {
-          dragging = true;
-        }
-        if (dragging) {
-          const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
-          if (adj) {
-            const maxVal = Math.max(0, adj.upper - adj.page_size);
-            adj.value = Math.max(0, Math.min(maxVal, startVal - delta));
-          }
-          return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
-      }
-      if (active && (type === Clutter.EventType.TOUCH_END || type === Clutter.EventType.TOUCH_CANCEL || type === Clutter.EventType.BUTTON_RELEASE)) {
-        const wasDragging = dragging;
-        active = false;
-        dragging = false;
-        return wasDragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
-      }
+
       return Clutter.EVENT_PROPAGATE;
     });
+  }
+
+  _enableMetroHorizontalScroll(viewport, contentBox, thumb, track, card) {
+    let active = false;
+    let dragging = false;
+    let isTouch = false;
+    let activeSlot = null;
+    let pressedActor = null;
+    let startX = 0;
+    let startY = 0;
+    let startOffset = 0;
+    let offset = 0;
+    let lastPos = 0;
+    let lastTime = 0;
+    let velocity = 0;
+    let stageCaptureId = 0;
+    let inertiaId = 0;
+    let idleId = 0;
+    let suppressClickUntil = 0;
+
+    const getViewWidth = () => Math.max(1, Math.round(viewport.width || viewport.allocation?.get_width?.() || 1));
+    const getContentWidth = () => {
+      try {
+        const [, natW] = contentBox.get_preferred_width(-1);
+        return Math.max(0, Math.ceil(natW || 0));
+      } catch {
+        return Math.max(0, Math.ceil(contentBox.width || 0));
+      }
+    };
+    const getMaxOffset = () => Math.max(0, getContentWidth() - getViewWidth());
+
+    const updateScrollbar = () => {
+      if (!track || !thumb) return;
+      const viewW = getViewWidth();
+      const contentW = getContentWidth();
+      const maxOffset = Math.max(0, contentW - viewW);
+      if (maxOffset <= 0) {
+        track.hide();
+        return;
+      }
+      track.show();
+      const trackW = Math.max(40, Math.round(track.width || (viewW - 96)));
+      const thumbW = Math.max(44, Math.min(trackW, Math.round(trackW * (viewW / Math.max(contentW, 1)))));
+      const maxThumbX = Math.max(0, trackW - thumbW);
+      const thumbX = Math.round((offset / maxOffset) * maxThumbX);
+      thumb.set_width(thumbW);
+      thumb.set_x(thumbX);
+    };
+
+    const redrawAll = () => {
+      contentBox.queue_redraw();
+      viewport.queue_redraw();
+      if (card) card.queue_redraw();
+    };
+
+    const setOffset = (next) => {
+      const maxOffset = getMaxOffset();
+      offset = Math.max(0, Math.min(maxOffset, Math.round(next)));
+      contentBox.translation_x = -offset;
+      updateScrollbar();
+      redrawAll();
+    };
+
+    const stopInertia = () => {
+      if (inertiaId) {
+        try { GLib.source_remove(inertiaId); } catch {}
+        inertiaId = 0;
+      }
+    };
+
+    const detachStage = () => {
+      if (stageCaptureId) {
+        try { global.stage.disconnect(stageCaptureId); } catch {}
+        stageCaptureId = 0;
+      }
+    };
+
+    const isEmulatedPointer = (event) => {
+      const flag = Clutter.EventFlags?.FLAG_POINTER_EMULATED;
+      if (!flag || typeof event.get_flags !== 'function') return false;
+      return Boolean(event.get_flags() & flag);
+    };
+
+    const getSlot = (event) => {
+      try {
+        const seq = event.get_event_sequence?.();
+        if (!seq) return null;
+        return typeof seq.get_slot === 'function' ? seq.get_slot() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const releasePressedButtons = () => {
+      let actor = pressedActor;
+      while (actor && actor !== viewport) {
+        if (actor instanceof St.Button) {
+          try { actor.fake_release?.(); } catch {}
+          try { actor.remove_style_pseudo_class?.('active'); } catch {}
+        }
+        actor = typeof actor.get_parent === 'function' ? actor.get_parent() : null;
+      }
+      pressedActor = null;
+    };
+
+    const startInertia = (vInit) => {
+      stopInertia();
+      const maxOffset = getMaxOffset();
+      if (maxOffset <= 0 || Math.abs(vInit) <= 0.15) return;
+      const from = offset;
+      const target = Math.max(0, Math.min(maxOffset, Math.round(from - vInit * 260)));
+      if (target === from) return;
+      const startTime = GLib.get_monotonic_time();
+      const durationUs = 260000;
+      inertiaId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+        const elapsed = GLib.get_monotonic_time() - startTime;
+        const t = Math.max(0, Math.min(1, elapsed / durationUs));
+        const eased = 1 - Math.pow(1 - t, 3);
+        setOffset(from + (target - from) * eased);
+        if (t >= 1) {
+          inertiaId = 0;
+          return GLib.SOURCE_REMOVE;
+        }
+        return GLib.SOURCE_CONTINUE;
+      });
+    };
+
+    const finishGesture = (cancelled = false) => {
+      const wasDragging = dragging;
+      const v = velocity;
+      active = false;
+      dragging = false;
+      isTouch = false;
+      activeSlot = null;
+      pressedActor = null;
+      velocity = 0;
+      detachStage();
+      if (wasDragging) {
+        const now = GLib.get_monotonic_time();
+        suppressClickUntil = now + 300000;
+        this._suppressLaunchUntil = now + 300000;
+        if (!cancelled) startInertia(v);
+      }
+      return wasDragging;
+    };
+
+    const handleMove = (event) => {
+      const [x, y] = event.get_coords();
+      const delta = x - startX;
+      const now = GLib.get_monotonic_time();
+      if (!dragging && Math.abs(delta) > 8) {
+        if (Math.abs(y - startY) > Math.abs(delta) * 1.5 && Math.abs(delta) < 18) {
+          return Clutter.EVENT_PROPAGATE;
+        }
+        dragging = true;
+        releasePressedButtons();
+      }
+      if (dragging) {
+        setOffset(startOffset - delta);
+        const dtMs = (now - lastTime) / 1000;
+        if (dtMs > 0 && dtMs < 150) {
+          const instV = (x - lastPos) / dtMs;
+          velocity = velocity * 0.4 + instV * 0.6;
+        }
+        lastPos = x;
+        lastTime = now;
+        return Clutter.EVENT_STOP;
+      }
+      return Clutter.EVENT_PROPAGATE;
+    };
+
+    const onStageEvent = (_actor, event) => {
+      if (!active) {
+        detachStage();
+        return Clutter.EVENT_PROPAGATE;
+      }
+      const type = event.type();
+      if (isTouch) {
+        if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.MOTION || type === Clutter.EventType.BUTTON_RELEASE) {
+          if (isEmulatedPointer(event)) return dragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+        if (type === Clutter.EventType.TOUCH_UPDATE) {
+          const slot = getSlot(event);
+          if (activeSlot !== null && slot !== null && slot !== activeSlot) return Clutter.EVENT_PROPAGATE;
+          return handleMove(event);
+        }
+        if (type === Clutter.EventType.TOUCH_END || type === Clutter.EventType.TOUCH_CANCEL) {
+          const slot = getSlot(event);
+          if (activeSlot !== null && slot !== null && slot !== activeSlot) return Clutter.EVENT_PROPAGATE;
+          return finishGesture(type === Clutter.EventType.TOUCH_CANCEL) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+      } else {
+        if (type === Clutter.EventType.MOTION) {
+          if (isEmulatedPointer(event)) return dragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+          return handleMove(event);
+        }
+        if (type === Clutter.EventType.BUTTON_RELEASE) {
+          if (isEmulatedPointer(event)) return dragging ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+          return finishGesture(false) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+      }
+      return Clutter.EVENT_PROPAGATE;
+    };
+
+    viewport.connect('destroy', () => {
+      detachStage();
+      stopInertia();
+      if (idleId) {
+        try { GLib.source_remove(idleId); } catch {}
+        idleId = 0;
+      }
+      active = false;
+      dragging = false;
+      pressedActor = null;
+    });
+
+    viewport.connect('captured-event', (_actor, event) => {
+      const type = event.type();
+      const now = GLib.get_monotonic_time();
+
+      if (type === Clutter.EventType.SCROLL) {
+        stopInertia();
+        const dir = event.get_scroll_direction();
+        let delta = 0;
+        if (dir === Clutter.ScrollDirection.SMOOTH) {
+          const [dx, dy] = event.get_scroll_delta();
+          delta = dx || dy;
+        } else if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) delta = -1;
+        else if (dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT) delta = 1;
+        setOffset(offset + delta * 90);
+        return Clutter.EVENT_STOP;
+      }
+
+      if (now < suppressClickUntil && (type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END)) {
+        if (type === Clutter.EventType.BUTTON_RELEASE && isEmulatedPointer(event)) return Clutter.EVENT_STOP;
+      }
+
+      if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.MOTION || type === Clutter.EventType.BUTTON_RELEASE) {
+        if ((isTouch || now < suppressClickUntil) && isEmulatedPointer(event)) {
+          return (dragging || now < suppressClickUntil) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+      }
+
+      if (type === Clutter.EventType.BUTTON_PRESS && event.get_button() !== 1) return Clutter.EVENT_PROPAGATE;
+
+      if (type === Clutter.EventType.TOUCH_BEGIN || type === Clutter.EventType.BUTTON_PRESS) {
+        if (active) return Clutter.EVENT_PROPAGATE;
+        stopInertia();
+        const [x, y] = event.get_coords();
+        active = true;
+        dragging = false;
+        isTouch = type === Clutter.EventType.TOUCH_BEGIN;
+        activeSlot = isTouch ? getSlot(event) : null;
+        pressedActor = typeof event.get_source === 'function' ? event.get_source() : null;
+        startX = x;
+        startY = y;
+        lastPos = x;
+        lastTime = now;
+        velocity = 0;
+        startOffset = offset;
+        detachStage();
+        stageCaptureId = global.stage.connect('captured-event', onStageEvent);
+        return Clutter.EVENT_PROPAGATE;
+      }
+
+      return Clutter.EVENT_PROPAGATE;
+    });
+
+    return {
+      getOffset: () => offset,
+      setOffset: (val) => {
+        stopInertia();
+        setOffset(val);
+        if (idleId) {
+          try { GLib.source_remove(idleId); } catch {}
+          idleId = 0;
+        }
+        idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          idleId = 0;
+          setOffset(val);
+          return GLib.SOURCE_REMOVE;
+        });
+      },
+      reset: () => {
+        stopInertia();
+        offset = 0;
+        contentBox.translation_x = 0;
+        updateScrollbar();
+        redrawAll();
+        if (idleId) {
+          try { GLib.source_remove(idleId); } catch {}
+          idleId = 0;
+        }
+        idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          idleId = 0;
+          updateScrollbar();
+          redrawAll();
+          return GLib.SOURCE_REMOVE;
+        });
+      }
+    };
   }
 
   _launchById(desktopId) {
@@ -388,18 +896,42 @@ export default class TeosThemeEngineExtension extends Extension {
     }
     header.add_child(searchEntry);
 
+    let metroEditMode = false;
+    let metroSelectedId = null;
+    let metroSwapMode = false;
+    let metroConfig = layout === 'metro' ? this._loadMetroConfig() : null;
+    let metroEditBtn = null;
+    let metroEditBar = null;
+    let metroLongPressTimers = [];
+    const clearLongPressTimers = () => {
+      for (const id of metroLongPressTimers) {
+        try { GLib.source_remove(id); } catch {}
+      }
+      metroLongPressTimers = [];
+    };
+    this._overlay.connect('destroy', clearLongPressTimers);
+
     if (layout === 'metro') {
-      const userWrap = new St.BoxLayout({ vertical: false, y_align: Clutter.ActorAlign.CENTER });
+      const btnAccent = meta.accentColor || '#0078D7';
+      const userWrap = new St.BoxLayout({ vertical: false, y_align: Clutter.ActorAlign.CENTER, style: 'spacing: 10px;' });
+      metroEditBtn = new St.Button({
+        label: '✎ Настроить',
+        y_align: Clutter.ActorAlign.CENTER,
+        style_class: 'teos-footer-btn',
+        style: `padding: 6px 12px; font-size: 13px; font-weight: 600; border: 1px solid ${meta.dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'};`
+      });
+      userWrap.add_child(metroEditBtn);
       const userTxt = new St.BoxLayout({ vertical: true, y_align: Clutter.ActorAlign.CENTER });
       userTxt.add_child(new St.Label({ text: 'TeOS 1.0', style_class: 'teos-metro-user-name', x_align: Clutter.ActorAlign.END }));
       userTxt.add_child(new St.Label({ text: meta.subtitle || 'ubuntu@teos-m11', style_class: 'teos-metro-user-sub', x_align: Clutter.ActorAlign.END }));
       userWrap.add_child(userTxt);
       userWrap.add_child(new St.Icon({
-          icon_name: 'avatar-default-symbolic',
-          icon_size: 32,
-          style_class: 'teos-metro-avatar'
-        }));
+        icon_name: 'avatar-default-symbolic',
+        icon_size: 32,
+        style_class: 'teos-metro-avatar'
+      }));
       header.add_child(userWrap);
+      metroEditBtn._accentColor = btnAccent;
     }
 
     const closeBtn = new St.Button({ label: '✕', y_align: Clutter.ActorAlign.CENTER, style_class: 'teos-launcher-close' });
@@ -417,24 +949,77 @@ export default class TeosThemeEngineExtension extends Extension {
       bodyRow.add_child(sideBanner);
     }
 
-    // Scrollable apps area (horizontal swipe for Windows 8 Metro Start, vertical for others)
-    const scroll = new St.ScrollView({
-      x_expand: true,
-      y_expand: true,
-      clip_to_allocation: true,
-      hscrollbar_policy: layout === 'metro' ? St.PolicyType.AUTOMATIC : St.PolicyType.NEVER,
-      vscrollbar_policy: layout === 'metro' ? St.PolicyType.NEVER : St.PolicyType.AUTOMATIC,
-      style_class: 'teos-launcher-scroll'
-    });
-    const appsBox = new St.BoxLayout({
-      vertical: layout !== 'metro',
-      x_expand: true,
-      y_expand: layout === 'metro',
-      style_class: layout === 'metro' ? 'teos-metro-groups-row' : 'teos-apps-container'
-    });
-    scroll.set_child(appsBox);
-    this._enableTouchScroll(scroll, layout === 'metro');
-    bodyRow.add_child(scroll);
+    // Scrollable apps area: GPU-translated horizontal viewport for Windows 8 Metro Start
+    // (avoids GNOME Shell 46 / Mutter horizontal St.ScrollView culling bugs on ARM Mali-G52),
+    // vertical St.ScrollView for all other layouts.
+    let appsBox = null;
+    let metroScroller = null;
+    if (layout === 'metro') {
+      const viewport = new St.Widget({
+        width: cardW,
+        y_expand: true,
+        reactive: true,
+        clip_to_allocation: true,
+        layout_manager: new Clutter.FixedLayout(),
+        style_class: 'teos-launcher-scroll'
+      });
+      appsBox = new St.BoxLayout({
+        vertical: false,
+        x: 0,
+        y: 0,
+        x_expand: false,
+        y_expand: false,
+        style_class: 'teos-metro-groups-row'
+      });
+      viewport.add_child(appsBox);
+      bodyRow.add_child(viewport);
+
+      const trackW = Math.max(80, cardW - 96);
+      const trackBg = meta.dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)';
+      const thumbBg = meta.dark ? 'rgba(255,255,255,0.52)' : 'rgba(0,0,0,0.38)';
+      const scrollTrack = new St.Widget({
+        width: trackW,
+        height: 6,
+        reactive: false,
+        clip_to_allocation: true,
+        layout_manager: new Clutter.FixedLayout(),
+        style: `margin-left: 48px; margin-right: 48px; margin-bottom: 6px; border-radius: 3px; background-color: ${trackBg};`
+      });
+      const scrollThumb = new St.Widget({
+        x: 0,
+        y: 0,
+        width: 80,
+        height: 6,
+        reactive: false,
+        style: `border-radius: 3px; background-color: ${thumbBg};`
+      });
+      scrollTrack.add_child(scrollThumb);
+      scrollTrack.hide();
+
+      metroScroller = this._enableMetroHorizontalScroll(viewport, appsBox, scrollThumb, scrollTrack, card);
+      card.add_child(bodyRow);
+      card.add_child(scrollTrack);
+    } else {
+      const scroll = new St.ScrollView({
+        x_expand: true,
+        y_expand: true,
+        clip_to_allocation: true,
+        enable_mouse_scrolling: true,
+        overlay_scrollbars: true,
+        hscrollbar_policy: St.PolicyType.NEVER,
+        vscrollbar_policy: St.PolicyType.AUTOMATIC,
+        style_class: 'teos-launcher-scroll'
+      });
+      appsBox = new St.BoxLayout({
+        vertical: true,
+        x_expand: true,
+        y_expand: false,
+        style_class: 'teos-apps-container'
+      });
+      scroll.set_child(appsBox);
+      this._enableTouchScroll(scroll, false);
+      bodyRow.add_child(scroll);
+    }
 
     // Windows 10 (Fluent + Metro) right live tiles panel
     let win10TilesBox = null;
@@ -443,6 +1028,8 @@ export default class TeosThemeEngineExtension extends Extension {
         width: 440,
         y_expand: true,
         clip_to_allocation: true,
+        enable_mouse_scrolling: true,
+        overlay_scrollbars: true,
         hscrollbar_policy: St.PolicyType.NEVER,
         vscrollbar_policy: St.PolicyType.AUTOMATIC,
         style_class: 'teos-win10-tiles-scroll'
@@ -472,7 +1059,21 @@ export default class TeosThemeEngineExtension extends Extension {
       bodyRow.add_child(aeroSide);
     }
 
-    card.add_child(bodyRow);
+    if (layout !== 'metro') card.add_child(bodyRow);
+
+    // Windows 8.1-style bottom Customize Bar for Metro Start edit mode
+    if (layout === 'metro') {
+      const barBg = meta.dark ? 'rgba(24,24,24,0.96)' : 'rgba(235,235,235,0.96)';
+      const barFg = meta.dark ? '#ffffff' : '#181818';
+      const barBorder = meta.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)';
+      metroEditBar = new St.BoxLayout({
+        vertical: false,
+        x_expand: true,
+        style: `padding: 10px 24px; spacing: 10px; background-color: ${barBg}; color: ${barFg}; border-top: 1px solid ${barBorder};`
+      });
+      metroEditBar.hide();
+      card.add_child(metroEditBar);
+    }
 
     // Footer bar with quick system actions
     const footer = new St.BoxLayout({ vertical: false, style_class: 'teos-launcher-footer', x_expand: true });
@@ -488,123 +1089,391 @@ export default class TeosThemeEngineExtension extends Extension {
     if (!pride) card.add_child(footer);
     else footer.destroy();
 
-    const renderApps = (query = '') => {
+    const METRO_SWATCHES = ['#0078D7', '#00A300', '#603CBA', '#DA532C', '#00ABA9', '#B91D47', '#E3A21A', '#2D89EF'];
+    const METRO_SIZE_SPEC = {
+      S: { cw: 1, ch: 1, w: 64, h: 64, icon: 28, caption: false },
+      M: { cw: 2, ch: 2, w: 136, h: 136, icon: 46, caption: true },
+      W: { cw: 4, ch: 2, w: 280, h: 136, icon: 48, caption: true },
+      L: { cw: 4, ch: 4, w: 280, h: 280, icon: 76, caption: true }
+    };
+    const METRO_DEFAULT_SIZES = ['M', 'S', 'S', 'S', 'S', 'W', 'M', 'M', 'W', 'L', 'M', 'M', 'W', 'M', 'M', 'W', 'W', 'M', 'M'];
+
+    const getOrderedMetroApps = (allApps) => {
+      const byId = new Map();
+      for (const a of allApps) byId.set(a.id, a);
+      const hiddenSet = new Set(metroConfig.hidden || []);
+      const ordered = [];
+      const seen = new Set();
+      for (const id of (metroConfig.order || [])) {
+        if (byId.has(id) && !seen.has(id)) {
+          seen.add(id);
+          if (!hiddenSet.has(id)) ordered.push(byId.get(id));
+        }
+      }
+      for (const a of allApps) {
+        if (!seen.has(a.id)) {
+          seen.add(a.id);
+          if (!hiddenSet.has(a.id)) ordered.push(a);
+        }
+      }
+      return ordered;
+    };
+
+    const ensureOrderContainsAll = (allApps) => {
+      const set = new Set(metroConfig.order || []);
+      for (const a of allApps) {
+        if (!set.has(a.id)) {
+          metroConfig.order.push(a.id);
+          set.add(a.id);
+        }
+      }
+    };
+
+    const getTileSize = (id, idx) => {
+      const s = metroConfig.sizes?.[id];
+      if (s && METRO_SIZE_SPEC[s]) return s;
+      return idx < METRO_DEFAULT_SIZES.length ? METRO_DEFAULT_SIZES[idx] : 'M';
+    };
+
+    const updateMetroEditBar = (orderedApps, allApps, keepOffset) => {
+      if (!metroEditBar || !metroEditBtn) return;
+      const accentHex = meta.accentColor || '#0078D7';
+      metroEditBtn.set_label(metroEditMode ? '✓ Готово' : '✎ Настроить');
+      metroEditBtn.set_style(
+        metroEditMode
+          ? `padding: 6px 12px; font-size: 13px; font-weight: 700; background-color: ${accentHex}; color: #ffffff; border: 1px solid ${accentHex};`
+          : `padding: 6px 12px; font-size: 13px; font-weight: 600; border: 1px solid ${meta.dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'};`
+      );
+      if (!metroEditMode) {
+        metroEditBar.hide();
+        footer.show();
+        return;
+      }
+      footer.hide();
+      metroEditBar.show();
+      metroEditBar.destroy_all_children();
+
+      const selEntry = orderedApps.find((a) => a.id === metroSelectedId) || null;
+      const chipBg = meta.dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.09)';
+      const chipFg = meta.dark ? '#ffffff' : '#181818';
+      const makeBtn = (lbl, active, onClick, extraStyle = '') => {
+        const b = new St.Button({
+          label: lbl,
+          y_align: Clutter.ActorAlign.CENTER,
+          style: `padding: 6px 10px; font-size: 12px; font-weight: 700; border-radius: 0px; background-color: ${active ? accentHex : chipBg}; color: ${active ? '#ffffff' : chipFg}; ${extraStyle}`
+        });
+        b.connect('clicked', onClick);
+        return b;
+      };
+
+      if (!selEntry) {
+        metroEditBar.add_child(new St.Label({
+          text: 'Нажми на плитку для настройки (размер, цвет, порядок)',
+          y_align: Clutter.ActorAlign.CENTER,
+          x_expand: true,
+          style: 'font-size: 13px;'
+        }));
+      } else {
+        const selIdx = orderedApps.findIndex((a) => a.id === selEntry.id);
+        const curSize = getTileSize(selEntry.id, selIdx);
+        metroEditBar.add_child(new St.Label({
+          text: selEntry.name,
+          y_align: Clutter.ActorAlign.CENTER,
+          style: 'font-size: 13px; font-weight: 700; max-width: 150px;'
+        }));
+
+        for (const sz of ['S', 'M', 'W', 'L']) {
+          metroEditBar.add_child(makeBtn(sz, curSize === sz, () => {
+            ensureOrderContainsAll(allApps);
+            metroConfig.sizes[selEntry.id] = sz;
+            this._saveMetroConfig(metroConfig);
+            renderApps(searchEntry.get_text(), keepOffset());
+          }));
+        }
+
+        metroEditBar.add_child(makeBtn('◀', false, () => {
+          ensureOrderContainsAll(allApps);
+          const pos = metroConfig.order.indexOf(selEntry.id);
+          if (pos > 0) {
+            const tmp = metroConfig.order[pos - 1];
+            metroConfig.order[pos - 1] = metroConfig.order[pos];
+            metroConfig.order[pos] = tmp;
+            this._saveMetroConfig(metroConfig);
+            renderApps(searchEntry.get_text(), keepOffset());
+          }
+        }));
+        metroEditBar.add_child(makeBtn('▶', false, () => {
+          ensureOrderContainsAll(allApps);
+          const pos = metroConfig.order.indexOf(selEntry.id);
+          if (pos >= 0 && pos < metroConfig.order.length - 1) {
+            const tmp = metroConfig.order[pos + 1];
+            metroConfig.order[pos + 1] = metroConfig.order[pos];
+            metroConfig.order[pos] = tmp;
+            this._saveMetroConfig(metroConfig);
+            renderApps(searchEntry.get_text(), keepOffset());
+          }
+        }));
+        metroEditBar.add_child(makeBtn(metroSwapMode ? '⇄ Выбери 2-ю' : '⇄ Поменять', metroSwapMode, () => {
+          metroSwapMode = !metroSwapMode;
+          updateMetroEditBar(orderedApps, allApps, keepOffset);
+        }));
+
+        const curColor = metroConfig.colors?.[selEntry.id] || '';
+        metroEditBar.add_child(makeBtn('Авто', !curColor, () => {
+          delete metroConfig.colors[selEntry.id];
+          this._saveMetroConfig(metroConfig);
+          renderApps(searchEntry.get_text(), keepOffset());
+        }));
+        for (const c of METRO_SWATCHES) {
+          const sw = new St.Button({
+            width: 24,
+            height: 24,
+            y_align: Clutter.ActorAlign.CENTER,
+            style: `background-color: ${c}; border: 2px solid ${curColor === c ? '#ffffff' : 'transparent'}; border-radius: 0px;`
+          });
+          sw.connect('clicked', () => {
+            metroConfig.colors[selEntry.id] = c;
+            this._saveMetroConfig(metroConfig);
+            renderApps(searchEntry.get_text(), keepOffset());
+          });
+          metroEditBar.add_child(sw);
+        }
+
+        metroEditBar.add_child(makeBtn('Скрыть', false, () => {
+          if (!metroConfig.hidden.includes(selEntry.id)) metroConfig.hidden.push(selEntry.id);
+          this._saveMetroConfig(metroConfig);
+          metroSelectedId = null;
+          metroSwapMode = false;
+          renderApps(searchEntry.get_text(), keepOffset());
+        }));
+        const spacer = new St.Widget({ x_expand: true });
+        metroEditBar.add_child(spacer);
+      }
+
+      const hiddenCount = (metroConfig.hidden || []).length;
+      if (hiddenCount > 0) {
+        metroEditBar.add_child(makeBtn(`Показать (${hiddenCount})`, false, () => {
+          metroConfig.hidden = [];
+          this._saveMetroConfig(metroConfig);
+          renderApps(searchEntry.get_text(), keepOffset());
+        }));
+      }
+      metroEditBar.add_child(makeBtn('↺ Сброс', false, () => {
+        metroConfig = { order: [], sizes: {}, colors: {}, hidden: [] };
+        this._saveMetroConfig(metroConfig);
+        metroSelectedId = null;
+        metroSwapMode = false;
+        renderApps(searchEntry.get_text(), 0);
+      }));
+    };
+
+    if (metroEditBtn) {
+      metroEditBtn.connect('clicked', () => {
+        metroEditMode = !metroEditMode;
+        metroSwapMode = false;
+        if (!metroEditMode) metroSelectedId = null;
+        renderApps(searchEntry.get_text(), metroScroller ? metroScroller.getOffset() : 0);
+      });
+    }
+
+    const renderApps = (query = '', preserveOffset = null) => {
+      clearLongPressTimers();
       appsBox.destroy_all_children();
       const apps = this._getAllApps(query);
       if (layout === 'metro') {
         const GAP = 8;
-        const S = 64;     // Small 1x1
-        const M = 136;    // Medium 2x2 (64*2 + 8)
-        const W = 280;    // Wide 4x2 (136*2 + 8)
-        const L = 280;    // Large 4x4
+        const STEP = 72; // 64 unit + 8 gap
+        const GRID_COLS = 4;
+        const GRID_ROWS = 6;
+        const COL_W = GRID_COLS * STEP - GAP; // 280
+        const COL_H = GRID_ROWS * STEP - GAP; // 424
+        const orderedApps = getOrderedMetroApps(apps);
+        const keepOffset = () => (metroScroller ? metroScroller.getOffset() : 0);
 
-        let colorIdx = 0;
-        const makeTile = (entry, w, h, iconSz, showLabel) => {
-          const color = METRO_COLORS[colorIdx++ % METRO_COLORS.length];
+        const makeTile = (entry, szKey, colorIdx) => {
+          const spec = METRO_SIZE_SPEC[szKey] || METRO_SIZE_SPEC.M;
+          const color = metroConfig.colors?.[entry.id] || METRO_COLORS[colorIdx % METRO_COLORS.length];
+          const isSelected = metroEditMode && metroSelectedId === entry.id;
           const tile = new St.Button({
             style_class: 'teos-metro-tile-base',
-            width: w,
-            height: h,
-            style: 'background-color: ' + color + ';'
+            width: spec.w,
+            height: spec.h,
+            clip_to_allocation: true,
+            style: `background-color: ${color}; border: ${isSelected ? '3px solid #ffffff' : '2px solid transparent'};`
           });
-          const box = new St.BoxLayout({ vertical: true, x_expand: true, y_expand: true });
+          const box = new St.BoxLayout({ vertical: true, x_expand: true, y_expand: true, clip_to_allocation: true });
           const iconWrap = new St.Bin({
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
-            child: this._makeAppIcon(entry, iconSz)
+            child: this._makeAppIcon(entry, spec.icon)
           });
           box.add_child(iconWrap);
-          if (showLabel) {
+          if (spec.caption) {
             box.add_child(new St.Label({
-              text: entry.name,
+              text: isSelected ? ('✓ ' + entry.name) : entry.name,
               x_align: Clutter.ActorAlign.START,
               style_class: 'teos-metro-tile-caption'
             }));
           }
           tile.set_child(box);
-          tile.connect('clicked', () => this._activateEntry(entry));
+
+          // Long-press (450ms) and right-click enter Edit Mode directly on this tile
+          let lpTimer = 0;
+          let lpStartX = 0;
+          let lpStartY = 0;
+          const cancelLp = () => {
+            if (lpTimer) {
+              try { GLib.source_remove(lpTimer); } catch {}
+              metroLongPressTimers = metroLongPressTimers.filter((t) => t !== lpTimer);
+              lpTimer = 0;
+            }
+          };
+          tile.connect('captured-event', (_a, ev) => {
+            const t = ev.type();
+            if (t === Clutter.EventType.BUTTON_PRESS && ev.get_button() === 3) {
+              metroEditMode = true;
+              metroSelectedId = entry.id;
+              metroSwapMode = false;
+              renderApps(searchEntry.get_text(), keepOffset());
+              return Clutter.EVENT_STOP;
+            }
+            if (t === Clutter.EventType.TOUCH_BEGIN) {
+              const [x, y] = ev.get_coords();
+              lpStartX = x; lpStartY = y;
+              cancelLp();
+              lpTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () => {
+                metroLongPressTimers = metroLongPressTimers.filter((t2) => t2 !== lpTimer);
+                lpTimer = 0;
+                this._suppressLaunchUntil = GLib.get_monotonic_time() + 450000;
+                metroEditMode = true;
+                metroSelectedId = entry.id;
+                metroSwapMode = false;
+                renderApps(searchEntry.get_text(), keepOffset());
+                return GLib.SOURCE_REMOVE;
+              });
+              metroLongPressTimers.push(lpTimer);
+            } else if (t === Clutter.EventType.TOUCH_UPDATE) {
+              const [x, y] = ev.get_coords();
+              if (Math.abs(x - lpStartX) > 8 || Math.abs(y - lpStartY) > 8) cancelLp();
+            } else if (t === Clutter.EventType.TOUCH_END || t === Clutter.EventType.TOUCH_CANCEL) {
+              cancelLp();
+            }
+            return Clutter.EVENT_PROPAGATE;
+          });
+          tile.connect('destroy', cancelLp);
+
+          tile.connect('clicked', () => {
+            if (this._suppressLaunchUntil && GLib.get_monotonic_time() < this._suppressLaunchUntil) return;
+            if (metroEditMode) {
+              if (metroSwapMode && metroSelectedId && metroSelectedId !== entry.id) {
+                ensureOrderContainsAll(apps);
+                const i1 = metroConfig.order.indexOf(metroSelectedId);
+                const i2 = metroConfig.order.indexOf(entry.id);
+                if (i1 >= 0 && i2 >= 0) {
+                  const tmp = metroConfig.order[i1];
+                  metroConfig.order[i1] = metroConfig.order[i2];
+                  metroConfig.order[i2] = tmp;
+                  this._saveMetroConfig(metroConfig);
+                }
+                metroSwapMode = false;
+                renderApps(searchEntry.get_text(), keepOffset());
+                return;
+              }
+              metroSelectedId = entry.id;
+              renderApps(searchEntry.get_text(), keepOffset());
+              return;
+            }
+            this._activateEntry(entry);
+          });
           return tile;
         };
 
-        let idx = 0;
-        const nextApp = () => (idx < apps.length ? apps[idx++] : null);
-        const makePair = (w1, w2, h, iconSz, lbl) => {
-          const row = new St.BoxLayout({ vertical: false, style: 'spacing: ' + GAP + 'px;' });
-          const a = nextApp();
-          if (a) row.add_child(makeTile(a, w1, h, iconSz, lbl));
-          const b = nextApp();
-          if (b) row.add_child(makeTile(b, w2, h, iconSz, lbl));
-          return row;
+        // 2D first-fit column packer into 4x6 grid columns
+        const columns = [];
+        const makeColOcc = () => Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(false));
+        const newCol = () => {
+          const c = { occ: makeColOcc(), items: [] };
+          columns.push(c);
+          return c;
         };
-
-        const groupNames = ['essential', 'internet', 'apps', 'more'];
-        let gIdx = 0;
-        while (idx < apps.length) {
-          const gName = groupNames[gIdx] || ('group ' + (gIdx + 1));
-          const groupBox = new St.BoxLayout({ vertical: true });
-          groupBox.add_child(new St.Label({ text: gName, style_class: 'teos-metro-group-title' }));
-          const colsRow = new St.BoxLayout({ vertical: false, style: 'spacing: ' + GAP + 'px;' });
-
-          if (gIdx === 0) {
-            // Column 1: [Medium + 2x2 Small], [Wide], [Medium + Medium]
-            const col1 = new St.BoxLayout({ vertical: true, style: 'spacing: ' + GAP + 'px;' });
-            const r1 = new St.BoxLayout({ vertical: false, style: 'spacing: ' + GAP + 'px;' });
-            const a0 = nextApp();
-            if (a0) r1.add_child(makeTile(a0, M, M, 48, true));
-            const smallGrid = new St.BoxLayout({ vertical: true, style: 'spacing: ' + GAP + 'px;' });
-            smallGrid.add_child(makePair(S, S, S, 28, false));
-            smallGrid.add_child(makePair(S, S, S, 28, false));
-            r1.add_child(smallGrid);
-            col1.add_child(r1);
-            const w1 = nextApp();
-            if (w1) col1.add_child(makeTile(w1, W, M, 48, true));
-            if (idx < apps.length) col1.add_child(makePair(M, M, M, 44, true));
-            colsRow.add_child(col1);
-
-            // Column 2: [Wide], [Large 280x280]
-            if (idx < apps.length) {
-              const col2 = new St.BoxLayout({ vertical: true, style: 'spacing: ' + GAP + 'px;' });
-              const w2 = nextApp();
-              if (w2) col2.add_child(makeTile(w2, W, M, 48, true));
-              const lg = nextApp();
-              if (lg) col2.add_child(makeTile(lg, L, L, 76, true));
-              colsRow.add_child(col2);
-            }
-
-            // Column 3: [Medium + Medium], [Wide], [Medium + Medium]
-            if (idx < apps.length) {
-              const col3 = new St.BoxLayout({ vertical: true, style: 'spacing: ' + GAP + 'px;' });
-              col3.add_child(makePair(M, M, M, 44, true));
-              const w3 = nextApp();
-              if (w3) col3.add_child(makeTile(w3, W, M, 48, true));
-              if (idx < apps.length) col3.add_child(makePair(M, M, M, 44, true));
-              colsRow.add_child(col3);
-            }
-          } else {
-            // Subsequent groups (internet, apps, ...): [Wide], [Wide], [Medium + Medium]
-            const col = new St.BoxLayout({ vertical: true, style: 'spacing: ' + GAP + 'px;' });
-            const wA = nextApp();
-            if (wA) col.add_child(makeTile(wA, W, M, 48, true));
-            const wB = nextApp();
-            if (wB) col.add_child(makeTile(wB, W, M, 48, true));
-            if (idx < apps.length) col.add_child(makePair(M, M, M, 44, true));
-            colsRow.add_child(col);
-
-            if (idx < apps.length) {
-              const colB = new St.BoxLayout({ vertical: true, style: 'spacing: ' + GAP + 'px;' });
-              colB.add_child(makePair(M, M, M, 44, true));
-              const wC = nextApp();
-              if (wC) colB.add_child(makeTile(wC, W, M, 48, true));
-              if (idx < apps.length) colB.add_child(makePair(M, M, M, 44, true));
-              colsRow.add_child(colB);
+        const fits = (occ, r, c, cw, ch) => {
+          if (r + ch > GRID_ROWS || c + cw > GRID_COLS) return false;
+          for (let dr = 0; dr < ch; dr++) {
+            for (let dc = 0; dc < cw; dc++) {
+              if (occ[r + dr][c + dc]) return false;
             }
           }
+          return true;
+        };
+        const occupy = (occ, r, c, cw, ch) => {
+          for (let dr = 0; dr < ch; dr++) {
+            for (let dc = 0; dc < cw; dc++) occ[r + dr][c + dc] = true;
+          }
+        };
 
+        for (let idx = 0; idx < orderedApps.length; idx++) {
+          const entry = orderedApps[idx];
+          const szKey = getTileSize(entry.id, idx);
+          const spec = METRO_SIZE_SPEC[szKey] || METRO_SIZE_SPEC.M;
+          let placed = false;
+          for (const col of columns) {
+            for (let r = 0; r < GRID_ROWS && !placed; r++) {
+              for (let c = 0; c < GRID_COLS && !placed; c++) {
+                if (fits(col.occ, r, c, spec.cw, spec.ch)) {
+                  occupy(col.occ, r, c, spec.cw, spec.ch);
+                  col.items.push({ entry, szKey, r, c, idx });
+                  placed = true;
+                }
+              }
+            }
+            if (placed) break;
+          }
+          if (!placed) {
+            const col = newCol();
+            occupy(col.occ, 0, 0, spec.cw, spec.ch);
+            col.items.push({ entry, szKey, r: 0, c: 0, idx });
+          }
+        }
+
+        // Group columns into Windows 8.1 groups (3 columns for first group, 2 for others)
+        const groupNames = ['essential', 'internet', 'apps', 'more'];
+        let ci = 0;
+        let gIdx = 0;
+        while (ci < columns.length) {
+          const take = gIdx === 0 ? 3 : 2;
+          const groupCols = columns.slice(ci, ci + take);
+          ci += take;
+          const gName = groupNames[gIdx] || ('group ' + (gIdx + 1));
+          const groupBox = new St.BoxLayout({ vertical: true, x_expand: false });
+          groupBox.add_child(new St.Label({ text: gName, style_class: 'teos-metro-group-title' }));
+          const colsRow = new St.BoxLayout({ vertical: false, x_expand: false, style: 'spacing: ' + GAP + 'px;' });
+          for (const col of groupCols) {
+            const colActor = new St.Widget({
+              width: COL_W,
+              height: COL_H,
+              x_expand: false,
+              y_expand: false,
+              clip_to_allocation: true,
+              layout_manager: new Clutter.FixedLayout()
+            });
+            for (const it of col.items) {
+              const t = makeTile(it.entry, it.szKey, it.idx);
+              t.set_position(it.c * STEP, it.r * STEP);
+              colActor.add_child(t);
+            }
+            colsRow.add_child(colActor);
+          }
           groupBox.add_child(colsRow);
           appsBox.add_child(groupBox);
           gIdx++;
+        }
+
+        updateMetroEditBar(orderedApps, apps, keepOffset);
+        if (metroScroller) {
+          if (preserveOffset !== null && preserveOffset !== undefined) metroScroller.setOffset(preserveOffset);
+          else metroScroller.reset();
         }
       } else if (layout === 'classic' || layout === 'aero' || layout === 'macos9' || layout === 'win10') {
         for (const entry of apps) {
@@ -669,24 +1538,24 @@ export default class TeosThemeEngineExtension extends Extension {
       renderApps(searchEntry.get_text());
     });
 
-    const openOsk = () => {
+    const openOsk = (fromTouch = false) => {
       try {
         global.stage.set_key_focus(searchEntry.clutter_text);
         if (Main.layoutManager.keyboardBox && this._overlay && this._overlay.get_parent() === Main.uiGroup) {
           Main.uiGroup.set_child_above_sibling(Main.layoutManager.keyboardBox, this._overlay);
         }
-        // PC: use physical keyboard; retain explicit accessibility toggle.
+        if (fromTouch) Main.keyboard?.open?.(monitor.index);
       } catch (e) {
         logError(e, 'TeOS OSK open error');
       }
     };
 
     searchEntry.connect('button-press-event', () => {
-      openOsk();
+      openOsk(false);
       return Clutter.EVENT_PROPAGATE;
     });
     searchEntry.connect('touch-event', (_a, ev) => {
-      if (ev.type() === Clutter.EventType.TOUCH_END) openOsk();
+      if (ev.type() === Clutter.EventType.TOUCH_END) openOsk(true);
       return Clutter.EVENT_PROPAGATE;
     });
 

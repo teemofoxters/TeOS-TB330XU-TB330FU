@@ -20,6 +20,8 @@ let state = {
   md3Palette: 'ocean',
   ios26IconMode: 'default',
   fluentMode: 'win11',
+  accentColor: '',
+  classicStartStyle: '2000',
   legacyMode: false,
   autoApplyGnome: true
 };
@@ -86,6 +88,17 @@ function renderEras() {
   document.getElementById('md3OptionsBar').classList.toggle('hidden', state.era !== 'md3');
   document.getElementById('ios26OptionsBar').classList.toggle('hidden', state.era !== 'ios-26');
   document.getElementById('fluentOptionsBar').classList.toggle('hidden', state.era !== 'win-fluent');
+  const classicBar = document.getElementById('classicStartOptionsBar');
+  if (classicBar) classicBar.classList.toggle('hidden', state.era !== 'win-classic');
+
+  document.querySelectorAll('#classicStartChips .opt-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.classicStart === (state.classicStartStyle || '2000'));
+  });
+  document.querySelectorAll('#accentChips .opt-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.accent === (state.accentColor || ''));
+  });
+  const ap = document.getElementById('accentColorPicker');
+  if (ap && state.accentColor) ap.value = state.accentColor;
 
   document.querySelectorAll('#md3PaletteChips .opt-chip').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.palette === state.md3Palette);
@@ -240,8 +253,48 @@ async function init() {
     });
   });
 
+  document.querySelectorAll('#classicStartChips .opt-chip').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.classicStartStyle = btn.dataset.classicStart;
+      await window.teosShell.setState(state);
+      syncBodyAttrs();
+      if (state.autoApplyGnome && state.era === 'win-classic') {
+        await window.teosShell.applyEraToGnome('win-classic', state.md3Palette, state.ios26IconMode, state.fluentMode, undefined, state.accentColor, state.classicStartStyle);
+        showToast(`Кнопка Пуск: ${state.classicStartStyle.toUpperCase()}`);
+      }
+    });
+  });
+
+  document.querySelectorAll('#accentChips .opt-chip').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.accentColor = btn.dataset.accent;
+      await window.teosShell.setState(state);
+      if (state.accentColor) document.documentElement.style.setProperty('--accent', state.accentColor);
+      else document.documentElement.style.removeProperty('--accent');
+      syncBodyAttrs();
+      if (state.autoApplyGnome) {
+        await window.teosShell.applyEraToGnome(state.era, state.md3Palette, state.ios26IconMode, state.fluentMode, undefined, state.accentColor, state.classicStartStyle);
+        showToast(state.accentColor ? `Акцент: ${state.accentColor}` : 'Акцент: Авто');
+      }
+    });
+  });
+
+  const accentPicker = document.getElementById('accentColorPicker');
+  if (accentPicker) {
+    accentPicker.addEventListener('change', async (e) => {
+      state.accentColor = e.target.value;
+      await window.teosShell.setState(state);
+      document.documentElement.style.setProperty('--accent', state.accentColor);
+      syncBodyAttrs();
+      if (state.autoApplyGnome) {
+        await window.teosShell.applyEraToGnome(state.era, state.md3Palette, state.ios26IconMode, state.fluentMode, undefined, state.accentColor, state.classicStartStyle);
+        showToast(`Акцент: ${state.accentColor}`);
+      }
+    });
+  }
+
   document.getElementById('btnApplyGnome').addEventListener('click', async () => {
-    const res = await window.teosShell.applyEraToGnome(state.era, state.md3Palette, state.ios26IconMode, state.fluentMode);
+    const res = await window.teosShell.applyEraToGnome(state.era, state.md3Palette, state.ios26IconMode, state.fluentMode, undefined, state.accentColor, state.classicStartStyle);
     showToast(res.ok ? `Весь GNOME обновлён под эпоху ${state.era}` : 'Не удалось применить к GNOME');
   });
 

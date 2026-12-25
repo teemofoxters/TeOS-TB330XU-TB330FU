@@ -638,3 +638,8 @@ body.light .desktop {color:#25202c} body.light .desktop .top-panel,body.light .d
 svg.icon{stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;}
 
 .live-preview{background-size:124% auto;background-position:center;animation:teos-silk 22s ease-in-out infinite alternate;}@keyframes teos-silk{from{background-position:20% 30%}to{background-position:80% 70%}}
+.accent-row,.chip-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
+.accent-swatch{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;}
+.accent-swatch.selected{border-color:#fff;box-shadow:0 0 0 2px var(--accent);}
+.secondary.active-chip{background:var(--accent);color:#111;font-weight:700;}
+#shell2-accent-picker{width:32px;height:32px;border:none;border-radius:8px;padding:0;background:transparent;cursor:pointer;}

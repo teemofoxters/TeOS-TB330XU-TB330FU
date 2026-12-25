@@ -248,6 +248,41 @@ function render() {
         </div>
 
         <div class="settings-card">
+            <h3>Accent color</h3>
+            <p class="muted">System accent for GTK, GNOME Shell, Metro sliders &amp; controls.</p>
+            <div class="accent-row">
+                <button class="secondary ${!state.accentColor ? 'active-chip' : ''}" data-accent="">Auto</button>
+                ${["#0078D7","#FF7900","#00A300","#603CBA","#DA532C","#00ABA9","#E81123","#EC4899","#64748B"].map(c =>
+                    `<button class="accent-swatch ${state.accentColor === c ? 'selected' : ''}" data-accent="${c}" style="background:${c}" title="${c}"></button>`
+                ).join("")}
+                <input type="color" id="shell2-accent-picker" value="${state.accentColor || '#0078D7'}" title="Custom accent color">
+            </div>
+        </div>
+
+        <div class="settings-card setting-row">
+            <div>
+                <h3>Windows Classic Start button</h3>
+                <p class="muted">Choose icon for Windows Classic theme</p>
+            </div>
+            <div class="chip-row">
+                ${[["9x","Win98"],["2000","Win2000"],["xp","WinXP"],["7","Win7"]].map(([k,l]) =>
+                    `<button class="secondary ${(state.classicStartStyle || '2000') === k ? 'active-chip' : ''}" data-classic-start="${k}">${l}</button>`
+                ).join("")}
+            </div>
+        </div>
+
+        <div class="settings-card setting-row">
+            <div>
+                <h3>Windows Fluent mode</h3>
+                <p class="muted">Switch between Windows 11 and Windows 10 + Metro</p>
+            </div>
+            <div class="chip-row">
+                <button class="secondary ${(state.fluentMode || 'win11') === 'win11' ? 'active-chip' : ''}" data-fluent="win11">Windows 11</button>
+                <button class="secondary ${state.fluentMode === 'win10' ? 'active-chip' : ''}" data-fluent="win10">Windows 10</button>
+            </div>
+        </div>
+
+        <div class="settings-card">
             <h3>System integration</h3><button class="secondary" data-launch="classic-shell">Classic Shell</button> <button class="secondary" data-launch="update-center">Update Center</button> <button class="secondary" data-launch="linux-school">Linux School</button>
             <p class="muted">
                 Use the original Shell for advanced era controls.
@@ -343,7 +378,7 @@ document.addEventListener("click",async e=>{
             const t = themes.find(t=>t.id===b.dataset.select);
             const id = ['classic','custom'].includes(t.group)?t.id:'pride-'+t.id;
             const old = await window.teosShell.getState();
-            const res = await window.teosShell.applyEraToGnome(id,old.md3Palette,old.ios26IconMode,old.fluentMode,state.mode);
+            const res = await window.teosShell.applyEraToGnome(id,old.md3Palette,old.ios26IconMode,state.fluentMode || old.fluentMode,state.mode,state.accentColor ?? old.accentColor,state.classicStartStyle ?? old.classicStartStyle);
             if (!res.ok) throw new Error('Some system settings failed; use Classic Shell to restore an era.');
             await window.teosShell.setState({era:id,legacyMode:id==='teos-legacy',prideMode:state.mode});
             state.selected=t.id; save(); $('theme-dialog').close(); render();
@@ -395,6 +430,43 @@ document.addEventListener("click",async e=>{
         render();
     }
 
+    if (b.dataset.accent !== undefined) {
+        const val = b.dataset.accent;
+        state.accentColor = val; save();
+        if (val) document.documentElement.style.setProperty('--accent', val);
+        else document.documentElement.style.removeProperty('--accent');
+        render();
+        try {
+            const old = await window.teosShell.getState();
+            await window.teosShell.setState({ accentColor: val });
+            const res = await window.teosShell.applyEraToGnome(old.era, old.md3Palette, old.ios26IconMode, old.fluentMode, state.mode, val, old.classicStartStyle);
+            toast(res.ok ? (val ? `Accent: ${val}` : 'Accent: Auto') : 'Accent saved');
+        } catch (err) { toast(String(err.message || err)); }
+    }
+    if (b.dataset.classicStart) {
+        const style = b.dataset.classicStart;
+        state.classicStartStyle = style; save(); render();
+        try {
+            const old = await window.teosShell.getState();
+            await window.teosShell.setState({ classicStartStyle: style });
+            if (old.era === 'win-classic') {
+                await window.teosShell.applyEraToGnome('win-classic', old.md3Palette, old.ios26IconMode, old.fluentMode, state.mode, old.accentColor, style);
+            }
+            toast(`Classic Start: ${style.toUpperCase()}`);
+        } catch (err) { toast(String(err.message || err)); }
+    }
+    if (b.dataset.fluent) {
+        const fm = b.dataset.fluent;
+        state.fluentMode = fm; save(); render();
+        try {
+            const old = await window.teosShell.getState();
+            await window.teosShell.setState({ fluentMode: fm });
+            if (old.era === 'win-fluent') {
+                await window.teosShell.applyEraToGnome('win-fluent', old.md3Palette, old.ios26IconMode, fm, state.mode, old.accentColor, old.classicStartStyle);
+            }
+            toast(fm === 'win10' ? 'Windows 10 (Fluent + Metro)' : 'Windows 11 (Fluent)');
+        } catch (err) { toast(String(err.message || err)); }
+    }
     if (b.dataset.action==="close") {
         $("theme-dialog").close();
     }
@@ -407,8 +479,30 @@ $("search").addEventListener("input",e=>{
 
 appearance();
 render();
+document.addEventListener("change", async e => {
+    if (e.target && e.target.id === "shell2-accent-picker") {
+        const val = e.target.value;
+        state.accentColor = val; save();
+        document.documentElement.style.setProperty('--accent', val);
+        render();
+        try {
+            const old = await window.teosShell.getState();
+            await window.teosShell.setState({ accentColor: val });
+            await window.teosShell.applyEraToGnome(old.era, old.md3Palette, old.ios26IconMode, old.fluentMode, state.mode, val, old.classicStartStyle);
+            toast(`Accent: ${val}`);
+        } catch (err) { toast(String(err.message || err)); }
+    }
+});
+
 window.teosShell.listThemes().then(items=>{themes.push(...items);render();}).catch(console.warn);
-window.teosShell.getState().then(s=>{state.selected=String(s.era).replace(/^pride-/,''); render();}).catch(()=>{});
+window.teosShell.getState().then(s=>{
+    state.selected=String(s.era).replace(/^pride-/,'');
+    state.accentColor=s.accentColor||'';
+    state.classicStartStyle=s.classicStartStyle||'2000';
+    state.fluentMode=s.fluentMode||'win11';
+    if (state.accentColor) document.documentElement.style.setProperty('--accent', state.accentColor);
+    render();
+}).catch(()=>{});
 
 
 // Synchronize with GNOME Settings.

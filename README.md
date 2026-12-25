@@ -4,7 +4,7 @@
 
 ### That's Evolution OS
 
-**Version 1.0 (X) · Beta 3 (Build 02)**
+**Version 1.0 (X) · Beta 3 ARM64 SP1**
 
 ![Status](https://img.shields.io/badge/Status-Beta-FF8800?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux-FF8800?style=flat-square)
@@ -36,14 +36,14 @@ TeOS развивается в двух редакциях, адаптирова
 
 | | ARM Edition | PC Edition |
 | :--- | :--- | :--- |
-| Статус | Beta 3 (Build 02) | Beta 3 (Build 02) |
+| Статус | Beta 3 ARM64 SP1 | Beta 3 (Build 02) |
 | Устройства | Lenovo Tab M11 | ПК и ноутбуки |
 | Архитектура | ARM64 | x86_64 |
 | Базовая система | Ubuntu 24.04 LTS | Ubuntu 26.04 LTS |
 | Окружение | GNOME 46 | GNOME 50 |
 | Графический протокол | Wayland | Wayland |
 | Формат | Mod Pack | Mod Pack |
-| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest) | [PC Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-pc-beta.3-build02) |
+| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-beta3-update01) | [PC Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-pc-beta.3-build02) |
 
 ## Поддерживаемые устройства
 
@@ -100,6 +100,10 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 ### TeOS Shell 2.0
 
 - Новый интерфейс **TeOS Shell 2.0** (портирован из PC Beta 3 Build 02) с сохранением доступа к **Classic Shell**.
+- **Интерактивные плитки Windows 8 Metro** (`✎ Настроить`, долгий тап или ПКМ): изменение размера (`S`/`M`/`W`/`L`), перестановка `◀`/`▶` и обмен местами, 8 цветов Metro + `Авто`, скрытие/восстановление и сброс.
+- **Плавный скролл пальцем** в GNOME Shell 46 (`seq.get_slot()` + GPU-вьюпорт для Metro без артефактов и обрезания).
+- **Системный акцентный цвет** — выбор в Shell 2.0 и Classic Shell (применяется к GTK, GNOME Shell и слайдерам `teos-metro-controls@teos`).
+- **Аутентичные кнопки Пуск и Launchpad в доке** (Windows 8/10, Windows 11, Aero, Classic `9x`/`2000`/`XP`/`7`, OS X Mavericks, OS X Yosemite / iOS 7, iOS 26).
 - **Theme Studio** — создание собственных тем с выбором палитры цветов.
 - **Pride Collection** и живые обои (`live-pride`).
 - Переключение системных тем и 14 эпох оформления.
@@ -181,12 +185,12 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 
 Для установки необходима Ubuntu 24.04 ARM64 с GNOME 46.
 
-Скачайте архив модпака и установочный скрипт из [последнего релиза](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest).
+Скачайте архив модпака и установочный скрипт из [последнего пререлиза ARM64](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-beta3-update01).
 
 ```bash
-curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest/download/teos-1.0-arm64.tar.gz
+curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/download/v1.0-beta3-update01/teos-1.0-arm64.tar.gz
 
-curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest/download/install-teos.sh
+curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/download/v1.0-beta3-update01/install-teos.sh
 
 bash install-teos.sh teos-1.0-arm64.tar.gz
 ```

@@ -9,19 +9,25 @@ release = json.loads(Path(sys.argv[1]).read_text())
 beta = int(release["beta"])
 build = int(release.get("build", 0))
 update = int(release.get("update", 0))
+sp = int(release.get("sp", 0))
 hotfix = int(release.get("hotfix", 0))
 arch = str(release.get("architecture") or platform.machine()).lower()
 is_arm = arch in ("aarch64", "arm64", "armv7l", "armv8l")
 
 if is_arm:
-    name = f"TeOS 1.0 Beta {beta}"
-    if build:
-        name += f" Build {build:02d}"
+    if sp > 0:
+        name = f"TeOS 1.0 Beta {beta} SP{sp}"
+    else:
+        name = f"TeOS 1.0 Beta {beta}"
+        if build:
+            name += f" Build {build:02d}"
+        if update:
+            name += f" Update {update:02d}"
 else:
     name = f"TeOS 1.0 PC Beta {beta} Build {build:02d}"
+    if update:
+        name += f" Update {update:02d}"
 
-if update:
-    name += f" Update {update:02d}"
 if hotfix:
     name += " Hotfix"
 
@@ -36,6 +42,7 @@ values = {
     "TEOS_BETA": str(beta),
     "TEOS_BUILD": f"{build:02d}",
     "TEOS_UPDATE": f"{update:02d}",
+    "TEOS_SP": str(sp),
     "TEOS_HOTFIX": str(hotfix),
 }
 

@@ -387,13 +387,16 @@ def teos_current_release():
         beta = int(data["beta"])
         build = int(data.get("build", 0))
         update = int(data.get("update", 0))
+        sp = int(data.get("sp", 0))
 
-        text = f"Beta {beta}"
-        if build:
-            text += f" Build {build:02d}"
-
-        if update:
-            text += f" Update {update:02d}"
+        if sp:
+            text = f"Beta {beta} SP{sp}"
+        else:
+            text = f"Beta {beta}"
+            if build:
+                text += f" Build {build:02d}"
+            if update:
+                text += f" Update {update:02d}"
 
         if data.get("hotfix"):
             text += " Hotfix"

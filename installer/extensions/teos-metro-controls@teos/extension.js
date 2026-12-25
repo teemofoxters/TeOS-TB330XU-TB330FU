@@ -11,6 +11,7 @@ export default class MetroControls extends Extension {
         this._actors = new Map();
         this._metro = false;
         this._dark = false;
+        this._accentRgb = [0.88, 0.54, 0];
 
         this._refresh();
 
@@ -26,9 +27,16 @@ export default class MetroControls extends Extension {
         console.log('[TeOS Metro] Controls enabled');
     }
 
+    _parseHexRgb(hex) {
+        const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(String(hex || ''));
+        if (!m) return [0.88, 0.54, 0];
+        return [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255];
+    }
+
     _refresh() {
         let metro = false;
         let dark = false;
+        let accentRgb = [0.88, 0.54, 0];
 
         try {
             const path = GLib.build_filenamev([
@@ -45,6 +53,8 @@ export default class MetroControls extends Extension {
 
                 metro = state.eraId === 'win8-classic';
                 dark = Boolean(state.dark);
+                if (state.accentColor)
+                    accentRgb = this._parseHexRgb(state.accentColor);
             }
         } catch (e) {
             metro = false;
@@ -52,10 +62,12 @@ export default class MetroControls extends Extension {
 
         const changed =
             metro !== this._metro ||
-            dark !== this._dark;
+            dark !== this._dark ||
+            accentRgb.join(',') !== (this._accentRgb || []).join(',');
 
         this._metro = metro;
         this._dark = dark;
+        this._accentRgb = accentRgb;
 
         if (!metro) {
             this._detachAll();
@@ -158,8 +170,9 @@ export default class MetroControls extends Extension {
             cr.rectangle(start, y, length, trackHeight);
             cr.fill();
 
-            // Active Metro track
-            cr.setSourceRGB(0.88, 0.54, 0);
+            // Active Metro track (follows system accent color)
+            const [ar, ag, ab] = this._accentRgb || [0.88, 0.54, 0];
+            cr.setSourceRGB(ar, ag, ab);
 
             cr.rectangle(
                 rtl ? x : start,

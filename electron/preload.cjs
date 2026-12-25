@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('teosShell', {
   toggleWifi: (enable) => ipcRenderer.invoke('system:toggle-wifi', enable),
   toggleOsk: (enable) => ipcRenderer.invoke('system:toggle-osk', enable),
   launchApp: (appId) => ipcRenderer.invoke('system:launch-app', appId),
-  applyEraToGnome: (eraId, md3Palette, ios26IconMode, fluentMode, prideMode) => ipcRenderer.invoke('gnome:apply-era', { eraId, md3Palette, ios26IconMode, fluentMode, prideMode }),
+  applyEraToGnome: (eraId, md3Palette, ios26IconMode, fluentMode, prideMode, accentColor, classicStartStyle) => ipcRenderer.invoke('gnome:apply-era', { eraId, md3Palette, ios26IconMode, fluentMode, prideMode, accentColor, classicStartStyle }),
   resetGnome: () => ipcRenderer.invoke('gnome:reset'),
   exportProfile: (state) => ipcRenderer.invoke('profile:export', state),
   importProfile: () => ipcRenderer.invoke('profile:import')
