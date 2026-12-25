@@ -47,8 +47,8 @@ function applyBranding() {
   document.getElementById('brandBadge').textContent = isLegacy ? 'lin' : 'Te';
   document.getElementById('brandTitle').textContent = isLegacy ? 'linOS 1.0' : 'TeOS 1.0';
   document.getElementById('brandSub').textContent = isLegacy
-    ? 'One System. Every Era · Lenovo Tab M11'
-    : 'That\'s Evolution · Lenovo Tab M11';
+    ? 'One System. Every Era · Desktop Evolution'
+    : 'That\'s Evolution · Desktop Evolution';
   document.getElementById('appsHeading').textContent = isLegacy ? 'Приложения linOS' : 'Приложения TeOS';
   document.getElementById('themesHeading').textContent = isLegacy
     ? 'Эпохи linOS 1.0 · GNOME Theme Engine'
@@ -60,7 +60,10 @@ function applyBranding() {
   });
 }
 
+function metroMode() { return state.metroModes?.[state.era] || (state.era === 'win8-reborn' ? 'dark' : 'light'); }
 function renderEras() {
+  document.getElementById('metroOptionsBar').classList.toggle('hidden', !['win8-classic','win8-reborn'].includes(state.era));
+  document.querySelectorAll('#metroChips button').forEach(b => b.classList.toggle('active', b.dataset.mode === metroMode()));
   const isLegacy = state.legacyMode || state.era === 'teos-legacy';
   const grid = document.getElementById('erasGrid');
   grid.innerHTML = '';
@@ -97,6 +100,7 @@ function renderEras() {
 
 function syncBodyAttrs() {
   document.body.dataset.era = state.era;
+  document.body.dataset.metroMode = metroMode();
   document.body.dataset.md3Palette = state.md3Palette;
   document.body.dataset.ios26Icons = state.ios26IconMode;
   applyBranding();
@@ -118,8 +122,8 @@ async function refreshSystemStatus() {
   const s = await window.teosShell.getSystemStatus();
   lastStatus = s;
   document.getElementById('hostChip').textContent = `${s.hostname} · ${s.arch}`;
-  document.getElementById('batteryText').textContent = `${s.battery.percent}%`;
-  document.getElementById('batteryDetail').textContent = `${s.battery.percent}% (${s.battery.status})`;
+  document.getElementById('batteryText').textContent = s.battery.percent == null ? 'AC' : `${s.battery.percent}%`;
+  document.getElementById('batteryDetail').textContent = s.battery.percent == null ? 'От сети' : `${s.battery.percent}% (${s.battery.status})`;
   document.getElementById('ramText').textContent = `${s.memUsedGb} / ${s.memTotalGb} ГБ`;
   document.getElementById('uptimeText').textContent = `${s.uptimeMin} мин`;
 
@@ -144,6 +148,12 @@ async function refreshSystemStatus() {
 
 async function init() {
   state = await window.teosShell.getState();
+  document.querySelectorAll('#metroChips button').forEach(b => b.addEventListener('click', async () => {
+    state.metroModes = {...state.metroModes, [state.era]: b.dataset.mode};
+    await window.teosShell.setState(state);
+    syncBodyAttrs();
+    if (state.autoApplyGnome) await window.teosShell.applyEraToGnome(state.era,state.md3Palette,state.ios26IconMode,state.fluentMode);
+  }));
   document.getElementById('autoApplyCheck').checked = state.autoApplyGnome !== false;
   syncBodyAttrs();
   updateClock();

@@ -32,6 +32,7 @@ const APPLE_SVG_PATH = path.join(TEOS_SHARE, 'apple-logo.svg');
 const THEMES_ROOT = path.join(HOME, '.local', 'share', 'themes');
 const ICONS_ROOT = path.join(HOME, '.local', 'share', 'icons');
 const EXT_UUID = 'teos-theme-engine@teos';
+const METRO_UUID = 'teos-metro-controls@teos';
 
 function resolveCommunityTheme(eraId, opts = {}) {
   const isIos26Dark = eraId === 'ios-26' && opts.ios26IconMode === 'dark';
@@ -118,7 +119,7 @@ const ERA_SPECS = {
     popupBg: 'rgba(12, 32, 58, 0.94)', popupFg: '#f0f7ff', popupBorder: 'rgba(56, 189, 248, 0.35)',
     radiusWin: 14, radiusBtn: 10, radiusDock: 0, radiusPopup: 16,
     styleKind: 'modern', taskbar: true,
-    wallpaper: () => wp.svgWaveWallpaper('#071a33', '#0e3a6e', '#1e78c8', '#38bdf8')
+    wallpaper: () => wp.svgWaveWallpaper('#dceeff','#b6d9ff','#7cb9ef','#eaf6ff')
   },
   'win-classic': {
     dark: false, yaru: 'Yaru-blue',
@@ -414,8 +415,26 @@ function svgSolidPattern(c1, c2) {
 </svg>`;
 }
 
+const pridePalettes = require('./pride-palettes.json');
+const studio = require('./theme-studio.cjs');
+function prideSpec(id, dark) {
+  const t = pridePalettes.find(t => 'pride-' + t.id === id) || studio.list().find(t=>t.id===id);
+  if (!t) return null;
+  const accent = t.colors.find(c => !['#ffffff','#171717','#292929','#000000'].includes(c.toLowerCase())) || t.colors[0];
+  const rgb = [1,3,5].map(i=>parseInt(accent.slice(i,i+2),16));
+  const tint = (base, amount) => '#' + rgb.map(v=>Math.round(base*(1-amount)+v*amount).toString(16).padStart(2,'0')).join('');
+  const fg = dark ? '#ffffff' : '#161616';
+  const bg = tint(dark?18:250,.09), card = tint(dark?35:245,.13);
+  return {...ERA_SPECS['light'], dark, yaru:dark?'Yaru-dark':'Yaru', accent, accentFg: (rgb[0]*.299+rgb[1]*.587+rgb[2]*.114)>145?'#111111':'#ffffff',
+    winBg:bg,winFg:fg,viewBg:bg,cardBg:card,headerBg:card,headerFg:fg,panelBg:bg,panelFg:fg,panelBorder:accent,popupBg:card,popupFg:fg,popupBorder:accent,dockBg:card,dockOpacity:.88,dockExtend:false,dockSize:44,taskbar:false,styleKind:'modern',radiusWin:18,radiusBtn:12,radiusDock:18,radiusPopup:18,
+    wallpaper:()=>studio.wallpaper(t.colors,dark)};
+}
 function resolveSpec(eraId, opts = {}) {
+  const pride = prideSpec(eraId, opts.prideMode !== 'light');
+  if (pride) return pride;
   const base = ERA_SPECS[eraId] || ERA_SPECS['ios-26'];
+  if (eraId === 'win8-classic' && opts.metroMode === 'dark') return {...base, dark:true, yaru:'Yaru-dark', winBg:'#202020',winFg:'#fafafa',viewBg:'#292929',cardBg:'#333333',headerBg:'#493300',headerFg:'#ffffff',dockBg:'#282828',panelBg:'#242424',panelFg:'#fafafa',popupBg:'#292929',popupFg:'#fafafa'};
+  if (eraId === 'win8-reborn' && opts.metroMode === 'light') return {...base,dark:false,yaru:'Yaru-blue',winBg:'#edf5ff',winFg:'#14283f',viewBg:'#ffffff',cardBg:'#dcecff',headerBg:'#c6e2ff',headerFg:'#14283f',popupBg:'#edf5ff',popupFg:'#14283f',dockBg:'#a9cce9',panelBg:'#d5e8fa',panelFg:'#14283f',wallpaper:()=>wp.svgWaveWallpaper('#dceeff','#b6d9ff','#7cb9ef','#eaf6ff')};
   if (eraId === 'win-fluent' && opts.fluentMode === 'win10') {
     return {
       ...base,
@@ -469,8 +488,8 @@ function buildGnomeShellCss(spec) {
 @import url("resource:///org/gnome/shell/theme/gnome-shell.css");
 
 #panel {
-  background-color: transparent;
   background: ${spec.panelBg};
+  background-color: ${spec.panelBg};
   color: ${spec.panelFg};
   border-bottom: 1px solid ${spec.panelBorder};
   box-shadow: ${panelShadow};
@@ -478,10 +497,73 @@ function buildGnomeShellCss(spec) {
   font-weight: 600;
 }
 
+
+/* TeOS permanent white clock */
+#panel .clock-display,
+#panel .clock-display .clock,
+#panel .clock-display StLabel,
+#panel #dateMenuButton,
+#panel #dateMenuButton StLabel {
+    color: #ffffff !important;
+    opacity: 1;
+}
+
+
+
+/* TeOS language selection visibility */
+.switcher-list .item-box:selected,
+.switcher-list .item-box:highlighted,
+.switcher-list .item-box:focus {
+    background: #E08A00;
+    background-color: #E08A00;
+    color: #111111;
+    border: 2px solid #9c6000;
+    border-radius: 4px;
+}
+
+.switcher-list .item-box:selected StLabel,
+.switcher-list .item-box:highlighted StLabel,
+.switcher-list .item-box:focus StLabel {
+    color: #111111;
+    font-weight: bold;
+}
+/* TeOS adaptive input source switcher */
+.switcher-list {
+    background: ${spec.popupBg};
+    color: ${spec.popupFg};
+}
+
+.switcher-list .item-box,
+.switcher-list .item-box StLabel,
+.switcher-list .input-source-switcher-symbol {
+    color: ${spec.popupFg};
+}
+
+.switcher-list .item-box:selected,
+.switcher-list .item-box:highlighted {
+    background-color: ${spec.accent};
+    color: #111111;
+}
+
+.switcher-list .item-box:selected StLabel,
+.switcher-list .item-box:highlighted StLabel,
+.switcher-list .item-box:selected .input-source-switcher-symbol {
+    color: #111111;
+}
+
 #panel .panel-button {
   color: ${spec.panelFg};
   border-radius: ${Math.min(spec.radiusBtn, 16)}px;
   margin: 2px 3px;
+}
+
+/* Symbolic icons follow their local surface, including selected states. */
+#panel .system-status-icon, #panel .panel-button StIcon,
+.popup-menu-item StIcon, .quick-toggle StIcon,
+.quick-menu-toggle StIcon, 
+.search-entry StIcon, .message StIcon {
+  color: inherit;
+  -st-icon-style: requested;
 }
 
 #panel .panel-button:hover,
@@ -515,26 +597,232 @@ function buildGnomeShellCss(spec) {
   color: ${spec.accentFg};
 }
 
-.quick-toggle,
-.quick-menu-toggle .quick-toggle,
-.quick-menu-toggle .quick-toggle-arrow {
+
+/* TeOS Update02 Quick Settings */
+
+.quick-settings .quick-toggle,
+.quick-settings .quick-menu-toggle,
+.quick-settings .quick-toggle-arrow,
+.quick-settings .quick-menu-toggle .quick-toggle,
+.quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.quick-settings .icon-button,
+.quick-settings .button {
   border-radius: ${Math.min(spec.radiusBtn, 18)}px;
-  background-color: ${spec.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.07)'};
+  background-color: ${spec.dark ? '#363636' : '#e4e4e4'};
+  background-image: none;
   color: ${spec.popupFg};
-  border: ${is3D ? '2px solid #808080' : '1px solid transparent'};
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
-.quick-toggle:checked,
-.quick-menu-toggle .quick-toggle:checked,
-.quick-menu-toggle .quick-toggle-arrow:checked {
+.quick-settings .quick-menu-toggle {
+  padding: 0;
+  spacing: 0;
+}
+
+.quick-settings .quick-toggle:hover,
+.quick-settings .quick-toggle-arrow:hover,
+.quick-settings .icon-button:hover,
+.quick-settings .button:hover {
+  background-color: ${spec.dark ? '#484848' : '#d5d5d5'};
+  color: ${spec.popupFg};
+}
+
+.quick-settings .quick-toggle:checked,
+.quick-settings .quick-toggle:checked:hover,
+.quick-settings .quick-toggle:checked:active,
+.quick-settings .quick-menu-toggle:checked,
+.quick-settings .quick-menu-toggle:checked:hover,
+.quick-settings .quick-menu-toggle:checked .quick-toggle,
+.quick-settings .quick-menu-toggle:checked .quick-toggle-arrow,
+.quick-settings .quick-toggle-arrow:checked,
+.quick-settings .quick-toggle-arrow:checked:hover {
   background-color: ${spec.accent};
+  background-image: none;
   color: ${spec.accentFg};
+  box-shadow: none;
+}
+
+.quick-settings .quick-menu-toggle .quick-toggle-arrow {
+  border-radius: ${Math.min(spec.radiusBtn, 18)}px;
+  border: 1px solid transparent;
+}
+
+.quick-settings .quick-toggle:checked StIcon,
+.quick-settings .quick-menu-toggle:checked StIcon,
+.quick-settings .quick-toggle-arrow:checked StIcon {
+  color: ${spec.accentFg};
+}
+
+.quick-settings .quick-toggle StIcon,
+.quick-settings .quick-toggle-arrow StIcon,
+.quick-settings .icon-button StIcon {
+  -st-icon-style: symbolic;
 }
 
 .slider {
   -barlevel-active-background-color: ${spec.accent};
   -barlevel-background-color: ${spec.dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'};
 }
+
+.quick-settings .slider {
+  -slider-handle-radius: ${spec.radiusBtn === 0 ? 5 : 7}px;
+  -slider-handle-border-width: 0px;
+  color: ${spec.popupFg};
+}
+
+
+${spec.styleKind === 'win8-desktop' ? `
+/* TeOS Metro Quick Settings Redesign */
+
+.quick-settings {
+    border-radius: 0px;
+    padding: 14px;
+    spacing: 10px;
+    background-color: ${spec.popupBg};
+    color: ${spec.popupFg};
+    border: 1px solid ${spec.popupBorder};
+    box-shadow: 0 8px 24px rgba(0,0,0,0.30);
+}
+
+.quick-settings-grid {
+    spacing: 8px;
+}
+
+.quick-settings .quick-toggle,
+.quick-settings .quick-menu-toggle,
+.quick-settings .quick-toggle-arrow,
+.quick-settings .quick-toggle-menu-button {
+    border-radius: 0px;
+    border: 0px;
+    box-shadow: none;
+    background-image: none;
+    background-color: ${spec.dark ? '#353535' : '#e5e5e5'};
+    color: ${spec.popupFg};
+    transition-duration: 140ms;
+}
+
+.quick-settings .quick-toggle {
+    min-height: 40px;
+    padding: 8px 10px;
+}
+
+.quick-settings .quick-menu-toggle {
+    spacing: 0px;
+    padding: 0px;
+}
+
+.quick-settings .quick-menu-toggle .quick-toggle {
+    border-radius: 0px;
+    margin: 0px;
+}
+
+.quick-settings .quick-toggle-arrow,
+.quick-settings .quick-toggle-menu-button {
+    min-width: 24px;
+    padding: 0px 10px;
+    margin: 0px;
+    border-radius: 0px;
+}
+
+.quick-settings .quick-toggle:hover,
+.quick-settings .quick-toggle-arrow:hover,
+.quick-settings .quick-toggle-menu-button:hover {
+    background-color: ${spec.dark ? '#454545' : '#d5d5d5'};
+}
+
+.quick-settings .quick-toggle:checked,
+.quick-settings .quick-toggle:checked:hover,
+.quick-settings .quick-toggle:checked:active,
+.quick-settings .quick-menu-toggle:checked,
+.quick-settings .quick-menu-toggle:checked .quick-toggle,
+.quick-settings .quick-menu-toggle:checked .quick-toggle-arrow,
+.quick-settings .quick-menu-toggle:checked .quick-toggle-menu-button,
+.quick-settings .quick-toggle-arrow:checked,
+.quick-settings .quick-toggle-menu-button:checked {
+    background-color: ${spec.accent};
+    color: ${spec.accentFg};
+    background-image: none;
+    border-radius: 0px;
+    box-shadow: none;
+}
+
+.quick-settings .quick-toggle:focus,
+.quick-settings .quick-toggle-arrow:focus {
+    box-shadow: inset 0 0 0 2px ${spec.popupFg};
+}
+
+.quick-settings .icon-button,
+.quick-settings .button,
+.quick-settings .quick-settings-system-item .icon-button {
+    border-radius: 0px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 8px;
+    border: 0px;
+    background-image: none;
+    background-color: ${spec.dark ? '#353535' : '#e5e5e5'};
+    color: ${spec.popupFg};
+    box-shadow: none;
+    transition-duration: 140ms;
+}
+
+.quick-settings .icon-button:hover,
+.quick-settings .button:hover {
+    background-color: ${spec.accent};
+    color: ${spec.accentFg};
+}
+
+.quick-settings StIcon {
+    -st-icon-style: symbolic;
+}
+
+.quick-settings .quick-toggle StIcon,
+.quick-settings .quick-toggle-arrow StIcon {
+    color: inherit;
+    icon-size: 20px;
+}
+
+.quick-settings .quick-toggle-title {
+    font-weight: 500;
+    font-size: 13px;
+}
+
+.quick-settings .quick-toggle-subtitle {
+    font-size: 11px;
+}
+
+
+.quick-settings .slider {
+    min-height: 30px;
+    padding: 3px 4px;
+    -barlevel-height: 4px;
+    -barlevel-background-color: ${spec.dark ? '#555555' : '#b8b8b8'};
+    -barlevel-active-background-color: ${spec.accent};
+    -barlevel-border-width: 0px;
+    -slider-handle-radius: 4px;
+    -slider-handle-border-width: 0px;
+    color: ${spec.popupFg};
+}
+
+.quick-settings .slider:hover {
+    -barlevel-background-color: ${spec.dark ? '#666666' : '#a0a0a0'};
+}
+
+.quick-settings .quick-toggle-menu {
+    border-radius: 0px;
+    background-color: ${spec.popupBg};
+    color: ${spec.popupFg};
+    border: 1px solid ${spec.popupBorder};
+    box-shadow: none;
+}
+
+.quick-settings .quick-toggle-menu .popup-menu-item {
+    border-radius: 0px;
+    padding: 10px;
+}
+
+` : ''}
 
 .notification-banner,
 .message {
@@ -626,6 +914,61 @@ function buildGnomeShellCss(spec) {
   border-radius: 0;
   border: none;
   background-color: ${spec.styleKind === 'win8-desktop' ? '#1d1d1d' : (spec.styleKind === 'metro' ? spec.winBg : (spec.dark ? 'rgba(10, 20, 38, 0.90)' : 'rgba(244, 247, 252, 0.92)'))};
+}
+
+
+.teos-card-launchpad.teos-pride-card {
+  border-radius: 26px;
+  border: 1px solid ${spec.popupBorder};
+  background-color: ${spec.popupBg};
+  color: ${spec.popupFg};
+  margin: 16px;
+}
+/* Build05 Metro adaptive contrast */
+.teos-era-win8-classic .teos-card-metro,
+.teos-era-win8-reborn .teos-card-metro {
+  background-color: ${spec.dark ? '#1d1d1d' : '#f4f4f4'};
+  color: ${spec.dark ? '#ffffff' : '#202020'};
+}
+
+.teos-era-win8-classic .teos-metro-start-title,
+.teos-era-win8-classic .teos-metro-user-name,
+.teos-era-win8-classic .teos-metro-user-sub,
+.teos-era-win8-classic .teos-metro-group-title,
+.teos-era-win8-reborn .teos-metro-start-title,
+.teos-era-win8-reborn .teos-metro-user-name,
+.teos-era-win8-reborn .teos-metro-user-sub,
+.teos-era-win8-reborn .teos-metro-group-title {
+  color: ${spec.dark ? '#ffffff' : '#202020'};
+}
+
+.teos-era-win8-classic .teos-footer-btn,
+.teos-era-win8-reborn .teos-footer-btn,
+.teos-era-win8-classic .teos-launcher-close,
+.teos-era-win8-reborn .teos-launcher-close,
+.teos-era-win8-classic .teos-launcher-search,
+.teos-era-win8-reborn .teos-launcher-search {
+  background-color: ${spec.dark ? '#363636' : '#e2e2e2'};
+  color: ${spec.dark ? '#ffffff' : '#202020'};
+}
+
+.teos-era-win8-classic .teos-metro-avatar,
+.teos-era-win8-reborn .teos-metro-avatar {
+  background-color: ${spec.dark ? '#444444' : '#dddddd'};
+  color: ${spec.dark ? '#ffffff' : '#333333'};
+  padding: 5px;
+}
+
+.switcher-list .item-box:selected,
+.switcher-list .item-box:highlighted {
+  background-color: #E08A00;
+  color: #111111;
+  border: 2px solid #9c6000;
+}
+
+.switcher-list .item-box:selected StLabel,
+.switcher-list .item-box:highlighted StLabel {
+  color: #111111;
 }
 
 .teos-metro-header {
@@ -935,7 +1278,7 @@ function ensureGnomeExtensionFiles() {
     uuid: EXT_UUID,
     name: 'TeOS 1.0 Theme Engine',
     description: 'Full GNOME Shell 46 theme & custom 14-era Start/Launchpad App Menu engine',
-    'shell-version': ['46']
+    'shell-version': ['46', '50']
   };
   fs.writeFileSync(path.join(EXT_DIR, 'metadata.json'), JSON.stringify(metadata, null, 2), 'utf8');
 
@@ -1011,12 +1354,12 @@ export default class TeosThemeEngineExtension extends Extension {
     try {
       const scheme = this._ifaceSettings ? this._ifaceSettings.get_string('color-scheme') : 'default';
       const isDark = scheme === 'prefer-dark';
-      const srcPath = GLib.build_filenamev([this._baseDir, isDark ? 'active-gtk-dark.css' : 'active-gtk-light.css']);
-      if (!GLib.file_test(srcPath, GLib.FileTest.EXISTS)) return;
-      const [ok, bytes] = GLib.file_get_contents(srcPath);
-      if (!ok) return;
-      const css = new TextDecoder().decode(bytes);
       for (const ver of ['gtk-3.0', 'gtk-4.0']) {
+        const srcPath = GLib.build_filenamev([this._baseDir, 'active-' + ver + (isDark ? '-dark.css' : '-light.css')]);
+        if (!GLib.file_test(srcPath, GLib.FileTest.EXISTS)) continue;
+        const [ok, bytes] = GLib.file_get_contents(srcPath);
+        if (!ok) continue;
+        const css = new TextDecoder().decode(bytes);
         const dir = GLib.build_filenamev([GLib.get_home_dir(), '.config', ver]);
         GLib.mkdir_with_parents(dir, 0o755);
         GLib.file_set_contents(GLib.build_filenamev([dir, 'gtk.css']), css);
@@ -1060,7 +1403,7 @@ export default class TeosThemeEngineExtension extends Extension {
     const meta = this._readMeta();
     if (this._btnLabel) this._btnLabel.set_text(meta.btn || '✦ TeOS');
     if (this._indicator) {
-      if (meta.hideTopStart) this._indicator.hide();
+      if (meta.hideTopStart || String(meta.eraId || '').startsWith('pride-')) this._indicator.hide();
       else this._indicator.show();
     }
     if (this._overlay) {
@@ -1138,9 +1481,24 @@ export default class TeosThemeEngineExtension extends Extension {
     scrollView.set_reactive(true);
     scrollView.connect('captured-event', (_actor, event) => {
       const type = event.type();
+      if (type === Clutter.EventType.SCROLL) {
+        const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
+        if (adj) {
+          const dir = event.get_scroll_direction();
+          let delta = 0;
+          if (dir === Clutter.ScrollDirection.SMOOTH) {
+            const [dx, dy] = event.get_scroll_delta();
+            delta = horizontal ? (dx || dy) : dy;
+          } else if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) delta = -1;
+          else if (dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT) delta = 1;
+          adj.value = Math.max(adj.lower, Math.min(Math.max(adj.lower, adj.upper - adj.page_size), adj.value + delta * 80));
+        }
+        return Clutter.EVENT_STOP;
+      }
+      if (type === Clutter.EventType.BUTTON_PRESS && event.get_button() !== 1) return Clutter.EVENT_PROPAGATE;
       if (type === Clutter.EventType.TOUCH_BEGIN || type === Clutter.EventType.BUTTON_PRESS) {
         const [x, y] = event.get_coords();
-        const adj = horizontal ? scrollView.hscroll.adjustment : scrollView.vscroll.adjustment;
+        const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
         active = true;
         dragging = false;
         startX = x;
@@ -1155,7 +1513,7 @@ export default class TeosThemeEngineExtension extends Extension {
           dragging = true;
         }
         if (dragging) {
-          const adj = horizontal ? scrollView.hscroll.adjustment : scrollView.vscroll.adjustment;
+          const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
           if (adj) {
             const maxVal = Math.max(0, adj.upper - adj.page_size);
             adj.value = Math.max(0, Math.min(maxVal, startVal - delta));
@@ -1196,6 +1554,7 @@ export default class TeosThemeEngineExtension extends Extension {
       layout_manager: new Clutter.BinLayout()
     });
 
+    this._overlay.connect('scroll-event', () => Clutter.EVENT_STOP);
     // Click on empty backdrop closes launcher
     this._overlay.connect('button-press-event', (_a, ev) => {
       if (ev.get_source() === this._overlay) {
@@ -1245,6 +1604,13 @@ export default class TeosThemeEngineExtension extends Extension {
       cardH = monitor.height - 34;
     }
 
+    const pride = String(meta.eraId || '').startsWith('pride-');
+    if (pride) {
+      xAlign = Clutter.ActorAlign.CENTER;
+      yAlign = Clutter.ActorAlign.CENTER;
+      cardW = Math.min(920, Math.round(monitor.width * 0.85));
+      cardH = Math.min(680, Math.round(monitor.height * 0.78));
+    }
     const card = new St.BoxLayout({
       vertical: true,
       reactive: true,
@@ -1253,9 +1619,9 @@ export default class TeosThemeEngineExtension extends Extension {
       y_align: yAlign,
       width: cardW,
       height: cardH,
-      style_class: 'teos-launcher-card teos-card-' + layout
+      style_class: 'teos-launcher-card teos-card-' + layout + (pride ? ' teos-pride-card' : '')
     });
-    if (Number(meta.blurRadius || 0) > 0) {
+    if (Number(meta.blurRadius || 0) > 0 && Shell.BlurEffect && Shell.BlurEffectMode?.BACKGROUND !== undefined) {
       try {
         card.add_effect_with_name('teos-card-blur', new Shell.BlurEffect({
           radius: Number(meta.blurRadius),
@@ -1294,7 +1660,11 @@ export default class TeosThemeEngineExtension extends Extension {
       userTxt.add_child(new St.Label({ text: 'TeOS 1.0', style_class: 'teos-metro-user-name', x_align: Clutter.ActorAlign.END }));
       userTxt.add_child(new St.Label({ text: meta.subtitle || 'ubuntu@teos-m11', style_class: 'teos-metro-user-sub', x_align: Clutter.ActorAlign.END }));
       userWrap.add_child(userTxt);
-      userWrap.add_child(new St.Widget({ style_class: 'teos-metro-avatar' }));
+      userWrap.add_child(new St.Icon({
+          icon_name: 'avatar-default-symbolic',
+          icon_size: 32,
+          style_class: 'teos-metro-avatar'
+        }));
       header.add_child(userWrap);
     }
 
@@ -1372,11 +1742,11 @@ export default class TeosThemeEngineExtension extends Extension {
 
     // Footer bar with quick system actions
     const footer = new St.BoxLayout({ vertical: false, style_class: 'teos-launcher-footer', x_expand: true });
-    const f1 = new St.Button({ label: '🎛 Пункт управления TeOS', style_class: 'teos-footer-btn' });
+    const f1 = (() => { const row = new St.BoxLayout({ style: 'spacing: 8px;' }); row.add_child(new St.Icon({ icon_name: 'preferences-system-symbolic', icon_size: 16 })); row.add_child(new St.Label({ text: 'Пункт управления TeOS', y_align: Clutter.ActorAlign.CENTER })); return new St.Button({ style_class: 'teos-footer-btn', child: row }); })();
     f1.connect('clicked', () => this._launchById('teos-shell.desktop'));
-    const f2 = new St.Button({ label: '📁 Файлы', style_class: 'teos-footer-btn' });
+    const f2 = (() => { const row = new St.BoxLayout({ style: 'spacing: 8px;' }); row.add_child(new St.Icon({ icon_name: 'folder-symbolic', icon_size: 16 })); row.add_child(new St.Label({ text: 'Файлы', y_align: Clutter.ActorAlign.CENTER })); return new St.Button({ style_class: 'teos-footer-btn', child: row }); })();
     f2.connect('clicked', () => this._launchById('org.gnome.Nautilus.desktop'));
-    const f3 = new St.Button({ label: '⚙️ Настройки', style_class: 'teos-footer-btn' });
+    const f3 = (() => { const row = new St.BoxLayout({ style: 'spacing: 8px;' }); row.add_child(new St.Icon({ icon_name: 'emblem-system-symbolic', icon_size: 16 })); row.add_child(new St.Label({ text: 'Настройки', y_align: Clutter.ActorAlign.CENTER })); return new St.Button({ style_class: 'teos-footer-btn', child: row }); })();
     f3.connect('clicked', () => this._launchById('org.gnome.Settings.desktop'));
     footer.add_child(f1);
     footer.add_child(f2);
@@ -1566,7 +1936,7 @@ export default class TeosThemeEngineExtension extends Extension {
         if (Main.layoutManager.keyboardBox && this._overlay && this._overlay.get_parent() === Main.uiGroup) {
           Main.uiGroup.set_child_above_sibling(Main.layoutManager.keyboardBox, this._overlay);
         }
-        Main.keyboard.open(monitor.index);
+        // PC: use physical keyboard; retain explicit accessibility toggle.
       } catch (e) {
         logError(e, 'TeOS OSK open error');
       }
@@ -1582,7 +1952,11 @@ export default class TeosThemeEngineExtension extends Extension {
     });
 
     this._overlay.add_child(card);
-    Main.layoutManager.addChrome(this._overlay, { affectsInputRegion: true });
+    if (pride && St.Settings.get().enable_animations) {
+      card.opacity = 0;
+      card.ease({ opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
+    }
+    Main.layoutManager.addChrome(this._overlay);
     if (Main.layoutManager.keyboardBox && this._overlay.get_parent() === Main.uiGroup) {
       Main.uiGroup.set_child_above_sibling(Main.layoutManager.keyboardBox, this._overlay);
     }
@@ -1647,25 +2021,73 @@ function runCmd(cmd, args) {
 }
 
 function updateGtkCss(filePath, cssBlock) {
+  // TeOS GTK Era Isolation V1
+  let tempPath = null;
+
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    let existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
-    const regex = new RegExp(`${MARKER_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${MARKER_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n?`, 'g');
-    const cleaned = existing.replace(regex, '').trim();
+    fs.mkdirSync(path.dirname(filePath), {
+      recursive: true
+    });
+
     const next = cssBlock
-      ? (cleaned ? `${cleaned}\n\n${MARKER_START}\n${cssBlock}\n${MARKER_END}\n` : `${MARKER_START}\n${cssBlock}\n${MARKER_END}\n`)
-      : (cleaned ? `${cleaned}\n` : '');
-    fs.writeFileSync(filePath, next, 'utf8');
+      ? String(cssBlock).trim() + '\n'
+      : '';
+
+    tempPath = filePath + '.teos-' + process.pid + '.tmp';
+
+    fs.writeFileSync(tempPath, next, 'utf8');
+    fs.renameSync(tempPath, filePath);
+
     return true;
-  } catch {
+  } catch (error) {
+    console.error('TeOS GTK write failed:', error);
+
+    if (tempPath) {
+      try {
+        fs.unlinkSync(tempPath);
+      } catch {}
+    }
+
     return false;
   }
 }
 
-async function applyEraToGnome(eraId, opts = {}) {
+let eraQueue = Promise.resolve();
+function applyEraToGnome(eraId, opts = {}) {
+  const task = eraQueue.then(() => applyEraInternal(eraId, opts));
+  eraQueue = task.catch(() => {});
+  return task;
+}
+async function applyEraInternal(eraId, opts = {}) {
   const md3Palette = opts.md3Palette || 'ocean';
   const fluentMode = opts.fluentMode || 'win11';
-  const spec = resolveSpec(eraId, { md3Palette, fluentMode, ios26IconMode: opts.ios26IconMode });
+  let spec = resolveSpec(eraId, { md3Palette, fluentMode, ios26IconMode: opts.ios26IconMode, metroMode: opts.metroMode, prideMode: opts.prideMode });
+
+
+  // TeOS Metro adaptive system palette
+  if (['win8-classic', 'win8-reborn'].includes(eraId)) {
+    spec = {
+      ...spec,
+      ...(spec.dark ? {
+        panelBg: '#242424',
+        panelFg: '#f5f5f5',
+        popupBg: '#292929',
+        popupFg: '#f5f5f5',
+        popupBorder: '#454545',
+        panelBorder: '#454545',
+        accentFg: '#111111'
+      } : {
+        panelBg: '#f5f5f5',
+        panelFg: '#202020',
+        popupBg: '#fafafa',
+        popupFg: '#202020',
+        popupBorder: '#d0d0d0',
+        panelBorder: '#d0d0d0',
+        dockBg: '#eeeeee',
+        accentFg: '#111111'
+      })
+    };
+  }
 
   fs.mkdirSync(WALLPAPER_DIR, { recursive: true });
   const suffix = eraId === 'md3'
@@ -1673,56 +2095,177 @@ async function applyEraToGnome(eraId, opts = {}) {
     : (eraId === 'win-fluent' ? `win-fluent-${fluentMode}` : eraId);
   const wallpaperPath = path.join(WALLPAPER_DIR, `teos-${suffix}.svg`);
   fs.writeFileSync(wallpaperPath, spec.wallpaper({ md3Palette, fluentMode }), 'utf8');
-  const fileUri = `file://${wallpaperPath}`;
+  let fileUri = `file://${wallpaperPath}`;
+  let darkUri=fileUri, lightUri=fileUri;
+  if (prideSpec(eraId,true)) {
+    for (const dark of [true,false]) {
+      const dest=path.join(WALLPAPER_DIR,`teos-${suffix}-${dark?'dark':'light'}.svg`);
+      fs.writeFileSync(dest,prideSpec(eraId,dark).wallpaper());
+      if(dark)darkUri='file://'+dest;else lightUri='file://'+dest;
+    }
+  }
 
   // Write all 3 GNOME Shell 46 extensions, Apple vector icon, stylesheets, Start/Launchpad metadata, community theme & GTK3/GTK4 stylesheets
-  ensureGnomeExtensionFiles();
-  writeBlurGlassExtension();
-  writeDesktopChromeExtension();
+  if (!fs.existsSync(path.join(EXT_DIR,'extension.js'))) ensureGnomeExtensionFiles();
+  if (!fs.existsSync(path.join(path.dirname(EXT_DIR),BLUR_UUID,'extension.js'))) writeBlurGlassExtension();
+  if (!fs.existsSync(path.join(path.dirname(EXT_DIR),CHROME_UUID,'extension.js'))) writeDesktopChromeExtension();
   ensureAppleLogoSvg(Boolean(spec.dark));
   fs.writeFileSync(ACTIVE_SHELL_CSS, buildGnomeShellCss(spec), 'utf8');
   let menuMeta = ERA_MENU_META[eraId] || ERA_MENU_META['ios-26'];
+  if (eraId.startsWith('custom-')) menuMeta = {...menuMeta,title:'TeOS',subtitle:'Theme Studio',banner:'TeOS'};
+  if (eraId.startsWith('pride-')) menuMeta = {...menuMeta, title:'Launchpad', subtitle:'Pride Collection', banner:'TeOS', hideTopStart:true};
   if (eraId === 'win-fluent' && fluentMode === 'win10') {
     menuMeta = { btn: '⊞', title: 'Windows 10', subtitle: 'Fluent + Metro', layout: 'win10', banner: 'Windows 10', hideTopStart: true };
   }
   const blurRule = ERA_BLUR_RULES[eraId] || { blurRadius: 20, panelBlur: true };
-  fs.writeFileSync(ACTIVE_ERA_JSON, JSON.stringify({
-    eraId,
-    ...menuMeta,
-    ...blurRule,
-    dark: Boolean(spec.dark)
-  }, null, 2), 'utf8');
 
-  const community = resolveCommunityTheme(eraId, { fluentMode, ios26IconMode: opts.ios26IconMode });
+
+  const community = resolveCommunityTheme(eraId, { fluentMode, ios26IconMode: opts.ios26IconMode, metroMode: opts.metroMode });
+  if ((eraId === 'win8-classic' && spec.dark) || (eraId === 'win8-reborn' && !spec.dark)) { community.gtkName = null; community.importGtk = false; }
   const fallbackIconTheme = ensureEraIconTheme(eraId, {
     md3Accent: spec.accent,
     md3Dark: spec.dockBg,
     ios26IconMode: opts.ios26IconMode
   });
-  const iconThemeName = community.iconName || fallbackIconTheme;
+  /* TeOS Windows81 icon theme */
+const iconThemeName = eraId === 'win8-classic'
+    ? 'TeOS-Windows81'
+    : (community.iconName || fallbackIconTheme);
   const gtkThemeName = community.gtkName || spec.yaru || (spec.dark ? 'Yaru-dark' : 'Yaru');
 
   const makeGtkCssForVer = (baseSpec, ver) => {
+
+    if (eraId === 'win8-classic') {
+      return buildGtkCss(baseSpec) + `
+/* TeOS Metro Window Controls V2 */
+
+@define-color headerbar_bg_color #69a9ed;
+@define-color headerbar_fg_color #17283c;
+@define-color headerbar_backdrop_color #9bbfe4;
+
+headerbar, .titlebar {
+    background: #69a9ed;
+    color: #17283c;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid #438edb;
+}
+
+headerbar:backdrop, .titlebar:backdrop {
+    background: #9bbfe4;
+}
+
+headerbar .title,
+headerbar title {
+    color: #17283c;
+    font-weight: 500;
+}
+
+windowcontrols {
+    margin: 0;
+    padding: 0;
+    border-spacing: 0;
+}
+
+windowcontrols button,
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+    min-width: 36px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    text-shadow: none;
+    background: transparent;
+    color: #17283c;
+}
+
+windowcontrols button image,
+windowcontrols button > image,
+headerbar button.titlebutton image,
+.titlebar button.titlebutton image {
+    background: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+    -gtk-icon-style: symbolic;
+}
+
+windowcontrols button:hover,
+headerbar button.titlebutton:hover,
+.titlebar button.titlebutton:hover {
+    background: #438edb;
+    color: #ffffff;
+}
+
+windowcontrols button:active,
+headerbar button.titlebutton:active,
+.titlebar button.titlebutton:active {
+    background: #3175bd;
+    color: #ffffff;
+}
+
+windowcontrols button.close,
+headerbar button.titlebutton.close,
+.titlebar button.titlebutton.close {
+    min-width: 46px;
+    background: #c75050;
+    color: #ffffff;
+}
+
+windowcontrols button.close:hover,
+headerbar button.titlebutton.close:hover,
+.titlebar button.titlebutton.close:hover {
+    background: #e04343;
+    color: #ffffff;
+}
+
+windowcontrols button.close:active,
+headerbar button.titlebutton.close:active {
+    background: #ad2929;
+}
+
+windowcontrols button:focus-visible,
+headerbar button.titlebutton:focus-visible {
+    outline: 1px solid #17283c;
+    outline-offset: -2px;
+}
+
+window.csd, decoration {
+    border-radius: 0;
+}
+
+`;
+    }
+
     const baseCss = buildGtkCss(baseSpec);
-    if (community.importGtk && community.gtkName) {
+    const symbolicCss = `\nimage { -gtk-icon-style: requested; }\n`;
+    if (community.importGtk && community.gtkName &&
+        baseSpec.dark === spec.dark) {
       const cssFile = path.join(THEMES_ROOT, community.gtkName, ver, 'gtk.css');
       if (fs.existsSync(cssFile)) {
-        const importLine = `@import url("file://${cssFile}");\n`;
         // For authentic community themes (WhiteSur, MacTahoe, Fluent, Windows-7, Windows-8.1, Chicago95 for win-classic),
         // import the community stylesheet directly; keep headerbar/button overrides only for custom mashups (macos-9, serenity-os).
         if (eraId === 'macos-9' || eraId === 'serenity-os') {
-          return importLine + baseCss;
+          return baseCss + symbolicCss;
         }
-        return importLine + `
+        return `
 @define-color accent_bg_color ${baseSpec.accent};
 @define-color accent_color ${baseSpec.accent};
-`;
+${symbolicCss}`;
       }
     }
-    return baseCss;
+    return baseCss + symbolicCss;
   };
 
-  const darkSpec = spec.dark ? spec : {
+  const darkSpec = prideSpec(eraId,true) || (spec.dark ? spec : {
     ...spec,
     dark: true,
     winBg: '#1b1e24',
@@ -1733,8 +2276,8 @@ async function applyEraToGnome(eraId, opts = {}) {
     popupFg: '#f3f4f6',
     headerBg: spec.styleKind === 'classic-3d' ? spec.headerBg : '#232730',
     headerFg: '#f3f4f6'
-  };
-  const lightSpec = !spec.dark ? spec : {
+  });
+  const lightSpec = prideSpec(eraId,false) || (!spec.dark ? spec : {
     ...spec,
     dark: false,
     winBg: '#f3f5f8',
@@ -1745,36 +2288,48 @@ async function applyEraToGnome(eraId, opts = {}) {
     popupFg: '#111827',
     headerBg: '#e8edf4',
     headerFg: '#111827'
-  };
+  });
   const gtk3Css = makeGtkCssForVer(spec, 'gtk-3.0');
   const gtk4Css = makeGtkCssForVer(spec, 'gtk-4.0');
-  fs.writeFileSync(path.join(TEOS_SHARE, 'active-gtk-light.css'), makeGtkCssForVer(lightSpec, 'gtk-4.0'), 'utf8');
-  fs.writeFileSync(path.join(TEOS_SHARE, 'active-gtk-dark.css'), makeGtkCssForVer(darkSpec, 'gtk-4.0'), 'utf8');
-  updateGtkCss(GTK3_CSS, gtk3Css);
-  updateGtkCss(GTK4_CSS, gtk4Css);
+  for (const ver of ['gtk-3.0', 'gtk-4.0']) {
+    fs.writeFileSync(path.join(TEOS_SHARE, 'active-' + ver + '-light.css'), makeGtkCssForVer(lightSpec, ver), 'utf8');
+    fs.writeFileSync(path.join(TEOS_SHARE, 'active-' + ver + '-dark.css'), makeGtkCssForVer(darkSpec, ver), 'utf8');
+  }
+  if (!updateGtkCss(GTK3_CSS, gtk3Css) || !updateGtkCss(GTK4_CSS, gtk4Css)) {
+    return { ok: false, error: "GTK stylesheet write failed" };
+  }
+  fs.writeFileSync(ACTIVE_ERA_JSON, JSON.stringify({
+    eraId,
+    ...menuMeta,
+    ...blurRule,
+    dark: Boolean(spec.dark)
+  }, null, 2), 'utf8');
 
   if (process.platform !== 'linux') {
     return { ok: true, simulated: true, wallpaperPath, eraId, iconThemeName, gtkThemeName };
   }
 
-  // Enable all 3 TeOS GNOME Shell 46 extensions (idempotent)
+  // Enable all TeOS GNOME Shell 46 extensions (idempotent)
   await runCmd('gnome-extensions', ['enable', EXT_UUID]);
   await runCmd('gnome-extensions', ['enable', BLUR_UUID]);
   await runCmd('gnome-extensions', ['enable', CHROME_UUID]);
+  if (fs.existsSync(path.join(path.dirname(EXT_DIR), METRO_UUID, 'extension.js'))) {
+    await runCmd('gnome-extensions', ['enable', METRO_UUID]);
+  }
 
   const isTaskbar = Boolean(spec.taskbar || spec.styleKind === 'win10' || spec.styleKind === 'classic-3d');
 
   const ops = [
-    ['set', 'org.gnome.desktop.background', 'picture-uri', fileUri],
-    ['set', 'org.gnome.desktop.background', 'picture-uri-dark', fileUri],
+    ['set', 'org.gnome.desktop.background', 'picture-uri', lightUri],
+    ['set', 'org.gnome.desktop.background', 'picture-uri-dark', darkUri],
     ['set', 'org.gnome.desktop.background', 'picture-options', 'zoom'],
-    ['set', 'org.gnome.desktop.interface', 'color-scheme', spec.dark ? 'prefer-dark' : 'default'],
+    ['set', 'org.gnome.desktop.interface', 'color-scheme', spec.dark ? 'prefer-dark' : 'prefer-light'],
     ['set', 'org.gnome.desktop.interface', 'gtk-theme', gtkThemeName],
     ['set', 'org.gnome.desktop.interface', 'icon-theme', iconThemeName],
     ['set', 'org.gnome.desktop.wm.preferences', 'button-layout', spec.buttonLayout],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'dock-position', spec.dockPosition],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'extend-height', String(isTaskbar ? true : spec.dockExtend)],
-    ['set', 'org.gnome.shell.extensions.dash-to-dock', 'show-show-apps-button', String(!isTaskbar)],
+    ['set', 'org.gnome.shell.extensions.dash-to-dock', 'show-show-apps-button', 'false'],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'show-apps-at-top', String(isTaskbar)],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'running-indicator-style', isTaskbar ? 'DASHES' : 'DOTS'],
     ['set', 'org.gnome.shell.extensions.dash-to-dock', 'dock-fixed', String(isTaskbar)],
@@ -1790,8 +2345,19 @@ async function applyEraToGnome(eraId, opts = {}) {
     results.push(await runCmd('gsettings', args));
   }
 
+  const sddmProfile = eraId === 'md3' ? `md3-${md3Palette}` :
+    eraId === 'win-fluent' ? `win-fluent-${fluentMode}` :
+    eraId === 'ios-26' && opts.ios26IconMode === 'dark' ? 'ios-26-dark' : eraId;
+  const sddmBin = '/usr/local/sbin/teos-sddm-profile';
+  const hasSddm = fs.existsSync(sddmBin);
+  const sddmSync = hasSddm
+    ? await runCmd('sudo', ['-n', sddmBin, `${sddmProfile}-mode-${spec.dark ? 'dark' : 'light'}`])
+    : { ok: false, skipped: true };
   return {
-    ok: true,
+    sddmSynced: sddmSync.ok,
+    sddmSkipped: !hasSddm,
+    ok: results.every(r => r.ok),
+    failures: results.map((r, i) => ({ ...r, args: ops[i] })).filter(r => !r.ok),
     eraId,
     wallpaperPath,
     appliedCount: results.filter((r) => r.ok).length,
@@ -1809,6 +2375,7 @@ async function resetGnomeToDefault() {
   await runCmd('gnome-extensions', ['disable', EXT_UUID]);
   await runCmd('gnome-extensions', ['disable', BLUR_UUID]);
   await runCmd('gnome-extensions', ['disable', CHROME_UUID]);
+  await runCmd('gnome-extensions', ['disable', METRO_UUID]);
   const resets = [
     ['reset', 'org.gnome.desktop.background', 'picture-uri'],
     ['reset', 'org.gnome.desktop.background', 'picture-uri-dark'],
@@ -1836,6 +2403,7 @@ async function resetGnomeToDefault() {
 
 module.exports = {
   ERA_SPECS,
+  resolveSpec,
   MD3_PALETTES,
   ensureAppleLogoSvg,
   ensureGnomeExtensionFiles,

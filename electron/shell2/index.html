@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self';">
+<title>TeOS Shell</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="brand">
+        <div class="logo">Te<span>OS</span></div>
+        <div class="subtitle">That's Evolution</div>
+    </div>
+
+    <div class="nav-label">WORKSPACE</div>
+
+    <nav id="navigation"></nav>
+
+    <div class="sidebar-bottom">
+        <div class="version">
+            <span class="status-dot"></span>
+            Beta Release
+        </div>
+        <small>Shell 2.0 · Beta 3 · Build 02</small>
+    </div>
+</aside>
+
+<main>
+    <header>
+        <div id="breadcrumb">Overview</div>
+
+        <div class="header-actions">
+            <input id="search" placeholder="Search themes…"
+                   autocomplete="off">
+            <button id="mode" class="icon-button"
+                    title="Toggle appearance"></button>
+        </div>
+    </header>
+
+    <div id="content"></div>
+</main>
+
+<dialog id="theme-dialog">
+    <div id="dialog-content"></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script src="themes.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>

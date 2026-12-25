@@ -57,7 +57,7 @@ function readBattery() {
       if (!Number.isNaN(cap)) return { percent: Math.max(0, Math.min(100, cap)), status };
     } catch {}
   }
-  return { percent: 100, status: 'Unknown' };
+  return { percent: null, status: 'AC / unavailable' };
 }
 
 async function readBrightness() {
@@ -161,16 +161,17 @@ function createWindow() {
     height: 760,
     minWidth: 720,
     minHeight: 520,
-    title: 'TeOS 1.0',
+    title: 'TeOS Shell 2.0',
     backgroundColor: '#0b1426',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   });
   mainWindow.setMenuBarVisibility(false);
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, process.argv.includes('--classic-shell') ? 'index.html' : 'shell2/index.html'));
 }
 
 app.whenReady().then(() => {
@@ -251,11 +252,22 @@ ipcMain.handle('system:toggle-osk', async (_e, enable) => {
 
 ipcMain.handle('system:launch-app', (_e, appId) => {
   const teosOpt = path.join(HOME, '.local', 'opt', 'teos');
+  const launchFlags = ['--no-sandbox', '--ozone-platform-hint=auto', '--enable-wayland-ime', '--wayland-text-input-version=3'];
+  const shellBin = path.join(teosOpt, 'shell', 'teos-shell');
+  const linuxSchoolBin = path.join(HOME, '.local', 'bin', 'teos-linux-school');
+  const linuxSchoolPy = path.join(HOME, '.local', 'share', 'teos', 'linux-school', 'linux-school.py');
   const map = {
-    'teos-browser': [path.join(teosOpt, 'browser', 'teos-browser'), ['--no-sandbox', '--ozone-platform-hint=auto', '--enable-wayland-ime', '--wayland-text-input-version=3']],
-    'teos-notepad': [path.join(teosOpt, 'notepad', 'teos-notepad'), ['--no-sandbox', '--ozone-platform-hint=auto', '--enable-wayland-ime', '--wayland-text-input-version=3']],
+    'teos-browser': [path.join(teosOpt, 'browser', 'teos-browser'), launchFlags],
+    'teos-notepad': [path.join(teosOpt, 'notepad', 'teos-notepad'), launchFlags],
     'files': ['nautilus', []],
-    'terminal': [fs.existsSync('/usr/bin/kgx') ? 'kgx' : 'gnome-terminal', []],
+    'update-center': [path.join(HOME, '.local', 'bin', 'teos-update-center'), []],
+    'linux-school': fs.existsSync(linuxSchoolBin)
+      ? [linuxSchoolBin, []]
+      : ['python3', [linuxSchoolPy]],
+    'classic-shell': fs.existsSync(shellBin)
+      ? [shellBin, [...launchFlags, '--classic-shell']]
+      : [process.execPath, ['--no-sandbox', app.getAppPath(), '--classic-shell']],
+    'terminal': [fs.existsSync('/usr/bin/kgx') ? 'kgx' : (fs.existsSync('/usr/bin/ptyxis') ? 'ptyxis' : 'gnome-terminal'), []],
     'gnome-settings': ['gnome-control-center', []],
     'wifi-settings': ['gnome-control-center', ['wifi']]
   };
@@ -264,8 +276,8 @@ ipcMain.handle('system:launch-app', (_e, appId) => {
   return launchDetached(entry[0], entry[1]);
 });
 
-ipcMain.handle('gnome:apply-era', async (_e, { eraId, md3Palette, ios26IconMode, fluentMode }) => {
-  return applyEraToGnome(eraId, { md3Palette, ios26IconMode, fluentMode });
+ipcMain.handle('gnome:apply-era', async (_e, { eraId, md3Palette, ios26IconMode, fluentMode, prideMode }) => {
+  return applyEraToGnome(eraId, { md3Palette, ios26IconMode, fluentMode, metroMode: loadState().metroModes?.[eraId], prideMode });
 });
 
 ipcMain.handle('gnome:reset', async () => {
@@ -314,4 +326,65 @@ ipcMain.handle('profile:import', async () => {
   } catch (err) {
     return { ok: false, error: err.message };
   }
+});
+
+const studio = require('./theme-studio.cjs');
+ipcMain.handle('studio:list',()=>studio.list());
+ipcMain.handle('studio:save',(_e,{name,colors})=>studio.save(name,colors));
+// TeOS Live Appearance
+
+function teosColorCommand(args) {
+  return new Promise((resolve, reject) => {
+    execFile('gsettings', args, {
+      timeout: 3000
+    }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout.trim());
+    });
+  });
+}
+
+ipcMain.handle('gnome:get-color-mode', async () => {
+  const value = await teosColorCommand([
+    'get',
+    'org.gnome.desktop.interface',
+    'color-scheme'
+  ]);
+  return value.includes('prefer-dark')
+    ? 'dark' : 'light';
+});
+
+ipcMain.handle('gnome:set-color-mode',
+  async (_event, mode) => {
+    if (!['dark', 'light'].includes(mode))
+      throw new Error('Invalid color mode');
+
+    await teosColorCommand([
+      'set',
+      'org.gnome.desktop.interface',
+      'color-scheme',
+      mode === 'dark'
+        ? 'prefer-dark' : 'prefer-light'
+    ]);
+
+    const s=loadState();
+    if (/^(pride-|custom-)/.test(s.era)) {
+      const res=await applyEraToGnome(s.era,{...s,prideMode:mode});
+      if(!res.ok) throw Error('Some desktop settings failed');
+    }
+    saveState({...s,prideMode:mode});
+    return mode;
+  }
+);
+
+ipcMain.handle('live-pride:set', (_e,{id,speed,mode}) => {
+  const palettes = require('./pride-palettes.json');
+  const palette = palettes.find(p=>p.id===id);
+  if (id !== 'off' && !palette) throw new Error('Invalid palette');
+  const dir = path.join(HOME,'.local','share','teos');
+  fs.mkdirSync(dir,{recursive:true});
+  const dest=path.join(dir,'live-pride.json');
+  fs.writeFileSync(dest+'.tmp',JSON.stringify({id,colors:palette?.colors||[],mode:mode==='light'?'light':'dark',speed:Math.max(0,Math.min(100,Number(speed)||0))}));
+  fs.renameSync(dest+'.tmp',dest);
+  return true;
 });

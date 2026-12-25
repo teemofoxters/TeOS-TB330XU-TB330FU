@@ -1,0 +1,640 @@
+:root {
+    color-scheme: dark;
+    --bg: #141414;
+    --sidebar: #191919;
+    --surface: #202020;
+    --hover: #292929;
+    --border: #ffffff12;
+    --text: #f5f5f5;
+    --muted: #999999;
+    --accent: #ff850b;
+    --radius: 17px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter","Ubuntu","Segoe UI",sans-serif;
+    font-size: 14px;
+}
+
+body.light {
+    color-scheme: light;
+    --bg: #f5f5f7;
+    --sidebar: #eeeeef;
+    --surface: #ffffff;
+    --hover: #e5e5e8;
+    --border: #00000010;
+    --text: #202024;
+    --muted: #707078;
+}
+
+button,input { font: inherit; }
+
+button {
+    color: inherit;
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+}
+
+button:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.sidebar {
+    width: 235px;
+    flex-shrink: 0;
+    padding: 26px 14px 18px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+}
+
+.brand { padding: 0 14px 36px; }
+
+.logo {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -2px;
+}
+
+.logo span { color: var(--accent); }
+
+.subtitle {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.nav-label {
+    padding: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
+    color: var(--muted);
+}
+
+.nav-button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 11px;
+    margin: 3px 0;
+    text-align: left;
+    transition: background .18s, color .18s;
+}
+
+.nav-button:hover { background: var(--hover); }
+
+.nav-button.active {
+    color: var(--accent);
+    background: color-mix(
+        in srgb,var(--accent) 12%,transparent
+    );
+}
+
+svg.icon {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    padding: 16px 9px 0;
+    border-top: 1px solid var(--border);
+}
+
+.sidebar-bottom small {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 9px;
+}
+
+.version { font-size: 11px; }
+
+.status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-right: 5px;
+}
+
+main {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 17px 28px;
+    border-bottom: 1px solid var(--border);
+}
+
+#breadcrumb { font-weight: 600; }
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+input {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 10px;
+    width: 210px;
+}
+
+.icon-button {
+    background: var(--surface);
+    padding: 10px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+}
+
+#content {
+    padding: 28px;
+    overflow: auto;
+    flex: 1;
+}
+
+.page { animation: enter .24s ease both; }
+
+@keyframes enter {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+h1,h2,h3,p { margin-top: 0; }
+
+h1 {
+    font-size: 34px;
+    letter-spacing: -1.3px;
+    margin-bottom: 8px;
+}
+
+h2 { font-size: 20px; margin-bottom: 15px; }
+
+.muted { color: var(--muted); }
+
+.hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    min-height: 230px;
+    margin: 24px 0;
+    padding: 32px;
+    background: linear-gradient(
+        125deg,#21160f,#7d350a,#ff850b
+    );
+    color: white;
+    display: flex;
+    align-items: center;
+}
+
+.hero:after {
+    content: "";
+    position: absolute;
+    width: 350px;
+    height: 350px;
+    right: -70px;
+    bottom: -210px;
+    border: 65px solid #ffffff20;
+    border-radius: 50%;
+}
+
+.hero > div { z-index: 1; max-width: 480px; }
+
+.eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    margin-bottom: 16px;
+}
+
+.hero h2 {
+    font-size: 32px;
+    letter-spacing: -1px;
+}
+
+.primary {
+    background: var(--accent);
+    color: #17100a;
+    padding: 12px 18px;
+    font-weight: 700;
+    border-radius: 10px;
+}
+
+.hero .primary {
+    background: white;
+    color: #26160a;
+}
+
+.secondary {
+    background: var(--hover);
+    padding: 12px 18px;
+    border-radius: 10px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fill,minmax(205px,1fr));
+    gap: 16px;
+}
+
+.card {
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    text-align: left;
+    transition: transform .2s, border-color .2s;
+    overflow: hidden;
+}
+
+.card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+}
+
+.card.selected {
+    border-color: var(--accent);
+}
+
+.card h3 {
+    font-size: 13px;
+    margin: 13px 3px 7px;
+}
+
+.palette {
+    display: flex;
+    overflow: hidden;
+    height: 5px;
+    border-radius: 8px;
+    margin: 10px 3px 4px;
+}
+
+.palette span { flex: 1; }
+
+.desktop {
+    position: relative;
+    aspect-ratio: 16/10;
+    border-radius: 10px;
+    overflow: hidden;
+    background-size: cover;
+    color: white;
+}
+
+.top-panel {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 10%;
+    background: #101018bb;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 5%;
+    font-size: 8px;
+}
+
+.preview-window {
+    position: absolute;
+    inset: 19% 13% 20%;
+    border-radius: 8px;
+    background: #17171eeb;
+    border: 1px solid #ffffff40;
+    box-shadow: 0 12px 30px #00000040;
+    overflow: hidden;
+}
+
+.window-header {
+    height: 15%;
+    border-bottom: 1px solid #ffffff15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 7%;
+    font-size: 7px;
+}
+
+.window-body {
+    height: 85%;
+    display: flex;
+    padding: 6%;
+    gap: 5%;
+}
+
+.window-sidebar {
+    width: 25%;
+    background: #ffffff10;
+    border-radius: 4px;
+}
+
+.window-main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7%;
+}
+
+.window-banner {
+    grid-column: span 2;
+    border-radius: 4px;
+}
+
+.window-tile {
+    border-radius: 4px;
+    background: #ffffff15;
+}
+
+.dock {
+    position: absolute;
+    bottom: 3%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: #17171dcc;
+    border: 1px solid #ffffff20;
+    border-radius: 7px;
+}
+
+.dock span {
+    width: 13px;
+    height: 13px;
+    border-radius: 4px;
+}
+
+.section { margin-top: 30px; }
+
+.filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 24px 0;
+}
+
+.filter {
+    padding: 10px 15px;
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.filter.active {
+    color: var(--accent);
+    background: color-mix(
+        in srgb,var(--accent) 13%,transparent
+    );
+}
+
+.settings-card {
+    padding: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.setting-row p { margin-bottom: 0; }
+
+dialog {
+    width: min(650px,90vw);
+    max-height: 90vh;
+    overflow: auto;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: var(--surface);
+    color: var(--text);
+}
+
+dialog::backdrop {
+    background: #00000090;
+    backdrop-filter: blur(8px);
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+#toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    max-width: 360px;
+    padding: 15px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 10px 35px #00000030;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: .25s;
+}
+
+#toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+body.no-motion * {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media(max-width:850px) {
+    .sidebar { width: 185px; }
+    #content { padding: 20px; }
+    header { padding: 14px 20px; }
+    input { width: 145px; }
+    .grid {
+        grid-template-columns:
+            repeat(auto-fill,minmax(170px,1fr));
+    }
+}
+
+
+
+/* TeOS Motion Hotfix */
+body:not(.no-motion) .page {
+    animation: enter .32s ease both;
+}
+body:not(.no-motion) button {
+    transition: background-color .2s ease,
+                color .2s ease,
+                transform .2s ease;
+}
+body:not(.no-motion) button:active {
+    transform: scale(.97);
+}
+
+/* TeOS Shell 2.1 Development */
+
+.card {
+    border-radius: 20px;
+    overflow: hidden;
+    transition:
+        transform .3s cubic-bezier(.2,.8,.2,1),
+        box-shadow .3s ease,
+        border-color .3s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 18px 42px rgba(0,0,0,.25);
+}
+
+.desktop {
+    background-size: cover;
+    background-position: center;
+    border-radius: 13px;
+}
+
+.preview-window {
+    backdrop-filter: blur(24px);
+}
+
+.palette span {
+    transition: transform .25s ease;
+}
+
+.palette span:hover {
+    transform: scale(1.2);
+}
+
+body:not(.no-motion) .page {
+    animation: teosPageEnter .38s
+        cubic-bezier(.2,.8,.2,1) both;
+}
+
+body:not(.no-motion) .card {
+    animation: teosCardEnter .42s ease both;
+}
+
+@keyframes teosPageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes teosCardEnter {
+    from {
+        opacity: 0;
+        transform: scale(.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* TeOS Refined Motion */
+
+@keyframes teosReveal {
+    from {
+        opacity: 0;
+        translate: 0 12px;
+        scale: .98;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+        scale: 1;
+    }
+}
+
+body:not(.no-motion) .card {
+    animation: teosReveal 360ms
+        cubic-bezier(.16,1,.3,1) both;
+    transition:
+        transform 240ms ease,
+        box-shadow 240ms ease,
+        border-color 240ms ease;
+}
+
+body:not(.no-motion) .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 40px rgba(0,0,0,.24);
+}
+
+body:not(.no-motion) button {
+    transition:
+        background-color 180ms ease,
+        color 180ms ease,
+        transform 180ms ease;
+}
+
+body:not(.no-motion) button:active {
+    transform: scale(.97);
+}
+
+.desktop {
+    background-position: center;
+    background-size: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+body.light .desktop {color:#25202c} body.light .desktop .top-panel,body.light .desktop .preview-window,body.light .desktop .dock {background:#fffffff0;border-color:#0002} body.light .desktop .window-sidebar,body.light .desktop .window-tile {background:#0001} body.light .desktop .window-header {border-color:#0002} .studio-colors {display:flex;gap:16px;flex-wrap:wrap;margin:16px 0} .studio-colors label {display:grid;gap:8px} #studio-preview {max-width:440px;margin:16px 0} #studio-name {padding:10px;max-width:100%;color:inherit;background:transparent;border:1px solid #888;border-radius:8px}
+
+.live-preview {height:150px;border-radius:16px;background-size:250% 250%;animation:teos-flow 12s ease-in-out infinite alternate;}
+@keyframes teos-flow {from{background-position:0% 20%}to{background-position:100% 80%}}
+.no-motion .live-preview {animation:none;}
+@media(prefers-reduced-motion:reduce){.live-preview{animation:none}}
+svg.icon{stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;}
+
+.live-preview{background-size:124% auto;background-position:center;animation:teos-silk 22s ease-in-out infinite alternate;}@keyframes teos-silk{from{background-position:20% 30%}to{background-position:80% 70%}}

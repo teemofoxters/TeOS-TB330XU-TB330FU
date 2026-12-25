@@ -3,6 +3,6 @@
   "name": "TeOS 1.0 Theme Engine",
   "description": "Full GNOME Shell 46 theme & custom 14-era Start/Launchpad App Menu engine",
   "shell-version": [
-    "46"
+    "46", "50"
   ]
 }

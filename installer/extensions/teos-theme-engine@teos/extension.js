@@ -27,6 +27,14 @@ export default class TeosThemeEngineExtension extends Extension {
     this._refreshMeta();
 
     globalThis.__teosToggleStart = (anchor) => this._toggleLauncher(anchor || 'top');
+    this._keyCapture = global.stage.connect('captured-event', (_a,e) => {
+      if (this._overlay && e.type() === Clutter.EventType.KEY_PRESS && e.get_key_symbol() === Clutter.KEY_Escape) { this._closeLauncher(); return Clutter.EVENT_STOP; }
+      return Clutter.EVENT_PROPAGATE;
+    });
+    this._superSignal = global.display.connect('overlay-key', () => {
+      if (!String(this._readMeta().eraId || '').startsWith('pride-')) return;
+      Main.overview.hide(); this._toggleLauncher('bottom');
+    });
 
     try {
       this._ifaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
@@ -70,12 +78,12 @@ export default class TeosThemeEngineExtension extends Extension {
     try {
       const scheme = this._ifaceSettings ? this._ifaceSettings.get_string('color-scheme') : 'default';
       const isDark = scheme === 'prefer-dark';
-      const srcPath = GLib.build_filenamev([this._baseDir, isDark ? 'active-gtk-dark.css' : 'active-gtk-light.css']);
-      if (!GLib.file_test(srcPath, GLib.FileTest.EXISTS)) return;
-      const [ok, bytes] = GLib.file_get_contents(srcPath);
-      if (!ok) return;
-      const css = new TextDecoder().decode(bytes);
       for (const ver of ['gtk-3.0', 'gtk-4.0']) {
+        const srcPath = GLib.build_filenamev([this._baseDir, 'active-' + ver + (isDark ? '-dark.css' : '-light.css')]);
+        if (!GLib.file_test(srcPath, GLib.FileTest.EXISTS)) continue;
+        const [ok, bytes] = GLib.file_get_contents(srcPath);
+        if (!ok) continue;
+        const css = new TextDecoder().decode(bytes);
         const dir = GLib.build_filenamev([GLib.get_home_dir(), '.config', ver]);
         GLib.mkdir_with_parents(dir, 0o755);
         GLib.file_set_contents(GLib.build_filenamev([dir, 'gtk.css']), css);
@@ -119,7 +127,7 @@ export default class TeosThemeEngineExtension extends Extension {
     const meta = this._readMeta();
     if (this._btnLabel) this._btnLabel.set_text(meta.btn || '✦ TeOS');
     if (this._indicator) {
-      if (meta.hideTopStart) this._indicator.hide();
+      if (meta.hideTopStart || String(meta.eraId || '').startsWith('pride-')) this._indicator.hide();
       else this._indicator.show();
     }
     if (this._overlay) {
@@ -197,9 +205,24 @@ export default class TeosThemeEngineExtension extends Extension {
     scrollView.set_reactive(true);
     scrollView.connect('captured-event', (_actor, event) => {
       const type = event.type();
+      if (type === Clutter.EventType.SCROLL) {
+        const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
+        if (adj) {
+          const dir = event.get_scroll_direction();
+          let delta = 0;
+          if (dir === Clutter.ScrollDirection.SMOOTH) {
+            const [dx, dy] = event.get_scroll_delta();
+            delta = horizontal ? (dx || dy) : dy;
+          } else if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) delta = -1;
+          else if (dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT) delta = 1;
+          adj.value = Math.max(adj.lower, Math.min(Math.max(adj.lower, adj.upper - adj.page_size), adj.value + delta * 80));
+        }
+        return Clutter.EVENT_STOP;
+      }
+      if (type === Clutter.EventType.BUTTON_PRESS && event.get_button() !== 1) return Clutter.EVENT_PROPAGATE;
       if (type === Clutter.EventType.TOUCH_BEGIN || type === Clutter.EventType.BUTTON_PRESS) {
         const [x, y] = event.get_coords();
-        const adj = horizontal ? scrollView.hscroll.adjustment : scrollView.vscroll.adjustment;
+        const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
         active = true;
         dragging = false;
         startX = x;
@@ -214,7 +237,7 @@ export default class TeosThemeEngineExtension extends Extension {
           dragging = true;
         }
         if (dragging) {
-          const adj = horizontal ? scrollView.hscroll.adjustment : scrollView.vscroll.adjustment;
+          const adj = horizontal ? (scrollView.hadjustment ?? scrollView.hscroll?.adjustment) : (scrollView.vadjustment ?? scrollView.vscroll?.adjustment);
           if (adj) {
             const maxVal = Math.max(0, adj.upper - adj.page_size);
             adj.value = Math.max(0, Math.min(maxVal, startVal - delta));
@@ -255,6 +278,7 @@ export default class TeosThemeEngineExtension extends Extension {
       layout_manager: new Clutter.BinLayout()
     });
 
+    this._overlay.connect('scroll-event', () => Clutter.EVENT_STOP);
     // Click on empty backdrop closes launcher
     this._overlay.connect('button-press-event', (_a, ev) => {
       if (ev.get_source() === this._overlay) {
@@ -304,6 +328,13 @@ export default class TeosThemeEngineExtension extends Extension {
       cardH = monitor.height - 34;
     }
 
+    const pride = String(meta.eraId || '').startsWith('pride-');
+    if (pride) {
+      xAlign = Clutter.ActorAlign.CENTER;
+      yAlign = Clutter.ActorAlign.CENTER;
+      cardW = Math.min(920, Math.round(monitor.width * 0.85));
+      cardH = Math.min(680, Math.round(monitor.height * 0.78));
+    }
     const card = new St.BoxLayout({
       vertical: true,
       reactive: true,
@@ -312,9 +343,13 @@ export default class TeosThemeEngineExtension extends Extension {
       y_align: yAlign,
       width: cardW,
       height: cardH,
-      style_class: 'teos-launcher-card teos-card-' + layout
+      style_class: 'teos-launcher-card teos-card-' + layout + (pride ? ' teos-pride-card' : '')
     });
-    if (Number(meta.blurRadius || 0) > 0) {
+    if (pride) {
+      card.set_style('background-color: transparent; border: none; box-shadow: none; margin: 0;');
+      this._overlay.set_style('background-color: rgba(12,16,24,0.52);');
+    }
+    if (!pride && Number(meta.blurRadius || 0) > 0 && Shell.BlurEffect && Shell.BlurEffectMode?.BACKGROUND !== undefined) {
       try {
         card.add_effect_with_name('teos-card-blur', new Shell.BlurEffect({
           radius: Number(meta.blurRadius),
@@ -337,7 +372,8 @@ export default class TeosThemeEngineExtension extends Extension {
       titleBox.add_child(new St.Label({ text: meta.title || 'Приложения', style_class: 'teos-launcher-title' }));
       titleBox.add_child(new St.Label({ text: meta.subtitle || 'TeOS 1.0', style_class: 'teos-launcher-sub' }));
     }
-    header.add_child(titleBox);
+    if (!pride) header.add_child(titleBox);
+    else titleBox.destroy();
 
     const searchEntry = new St.Entry({
       hint_text: 'Поиск...',
@@ -345,6 +381,11 @@ export default class TeosThemeEngineExtension extends Extension {
       y_align: Clutter.ActorAlign.CENTER,
       style_class: 'teos-launcher-search'
     });
+    if (pride) {
+      header.x_align = Clutter.ActorAlign.CENTER;
+      header.set_style('spacing: 12px; padding: 12px; background-color: transparent; border: none;');
+      searchEntry.set_style('width: 340px; border-radius: 22px; padding: 10px 18px; border: 1px solid rgba(255,255,255,0.25);');
+    }
     header.add_child(searchEntry);
 
     if (layout === 'metro') {
@@ -353,13 +394,17 @@ export default class TeosThemeEngineExtension extends Extension {
       userTxt.add_child(new St.Label({ text: 'TeOS 1.0', style_class: 'teos-metro-user-name', x_align: Clutter.ActorAlign.END }));
       userTxt.add_child(new St.Label({ text: meta.subtitle || 'ubuntu@teos-m11', style_class: 'teos-metro-user-sub', x_align: Clutter.ActorAlign.END }));
       userWrap.add_child(userTxt);
-      userWrap.add_child(new St.Widget({ style_class: 'teos-metro-avatar' }));
+      userWrap.add_child(new St.Icon({
+          icon_name: 'avatar-default-symbolic',
+          icon_size: 32,
+          style_class: 'teos-metro-avatar'
+        }));
       header.add_child(userWrap);
     }
 
     const closeBtn = new St.Button({ label: '✕', y_align: Clutter.ActorAlign.CENTER, style_class: 'teos-launcher-close' });
     closeBtn.connect('clicked', () => this._closeLauncher());
-    header.add_child(closeBtn);
+    if (!pride) header.add_child(closeBtn); else closeBtn.destroy();
     card.add_child(header);
 
     // Body container (changes structure per era!)
@@ -431,16 +476,17 @@ export default class TeosThemeEngineExtension extends Extension {
 
     // Footer bar with quick system actions
     const footer = new St.BoxLayout({ vertical: false, style_class: 'teos-launcher-footer', x_expand: true });
-    const f1 = new St.Button({ label: '🎛 Пункт управления TeOS', style_class: 'teos-footer-btn' });
+    const f1 = (() => { const row = new St.BoxLayout({ style: 'spacing: 8px;' }); row.add_child(new St.Icon({ icon_name: 'preferences-system-symbolic', icon_size: 16 })); row.add_child(new St.Label({ text: 'Пункт управления TeOS', y_align: Clutter.ActorAlign.CENTER })); return new St.Button({ style_class: 'teos-footer-btn', child: row }); })();
     f1.connect('clicked', () => this._launchById('teos-shell.desktop'));
-    const f2 = new St.Button({ label: '📁 Файлы', style_class: 'teos-footer-btn' });
+    const f2 = (() => { const row = new St.BoxLayout({ style: 'spacing: 8px;' }); row.add_child(new St.Icon({ icon_name: 'folder-symbolic', icon_size: 16 })); row.add_child(new St.Label({ text: 'Файлы', y_align: Clutter.ActorAlign.CENTER })); return new St.Button({ style_class: 'teos-footer-btn', child: row }); })();
     f2.connect('clicked', () => this._launchById('org.gnome.Nautilus.desktop'));
-    const f3 = new St.Button({ label: '⚙️ Настройки', style_class: 'teos-footer-btn' });
+    const f3 = (() => { const row = new St.BoxLayout({ style: 'spacing: 8px;' }); row.add_child(new St.Icon({ icon_name: 'emblem-system-symbolic', icon_size: 16 })); row.add_child(new St.Label({ text: 'Настройки', y_align: Clutter.ActorAlign.CENTER })); return new St.Button({ style_class: 'teos-footer-btn', child: row }); })();
     f3.connect('clicked', () => this._launchById('org.gnome.Settings.desktop'));
     footer.add_child(f1);
     footer.add_child(f2);
     footer.add_child(f3);
-    card.add_child(footer);
+    if (!pride) card.add_child(footer);
+    else footer.destroy();
 
     const renderApps = (query = '') => {
       appsBox.destroy_all_children();
@@ -603,7 +649,11 @@ export default class TeosThemeEngineExtension extends Extension {
           apps.slice(i, i + cols).forEach((entry) => {
             const tile = new St.Button({ style_class: layout === 'pixel' ? 'teos-grid-tile teos-pixel-tile' : 'teos-grid-tile' });
             const inner = new St.BoxLayout({ vertical: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER });
-            inner.add_child(this._makeAppIcon(entry, 52));
+            if (pride) {
+              tile.set_style('background-color: transparent; border: none; box-shadow: none; padding: 8px; width: 104px; height: 108px; border-radius: 18px;');
+              inner.set_style('spacing: 8px;');
+            }
+            inner.add_child(this._makeAppIcon(entry, pride ? 64 : 52));
             inner.add_child(new St.Label({ text: entry.name, x_align: Clutter.ActorAlign.CENTER, style_class: 'teos-tile-label' }));
             tile.set_child(inner);
             tile.connect('clicked', () => this._activateEntry(entry));
@@ -625,7 +675,7 @@ export default class TeosThemeEngineExtension extends Extension {
         if (Main.layoutManager.keyboardBox && this._overlay && this._overlay.get_parent() === Main.uiGroup) {
           Main.uiGroup.set_child_above_sibling(Main.layoutManager.keyboardBox, this._overlay);
         }
-        Main.keyboard.open(monitor.index);
+        // PC: use physical keyboard; retain explicit accessibility toggle.
       } catch (e) {
         logError(e, 'TeOS OSK open error');
       }
@@ -641,7 +691,28 @@ export default class TeosThemeEngineExtension extends Extension {
     });
 
     this._overlay.add_child(card);
-    Main.layoutManager.addChrome(this._overlay, { affectsInputRegion: true });
+    if (pride && St.Settings.get().enable_animations) {
+      card.opacity = 0;
+      card.ease({ opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
+    }
+    Main.layoutManager.addChrome(this._overlay);
+    this._overlay.set_can_focus(true);
+    global.stage.set_key_focus(this._overlay);
+    if (pride) {
+      // Keep the existing dock above the full-screen backdrop.
+      const find = (a) => {
+        if (a.name === 'dashtodockDashContainer') return a;
+        for (const c of a.get_children()) { const hit = find(c); if (hit) return hit; }
+        return null;
+      };
+      const dock = find(Main.uiGroup);
+      if (dock) {
+        let top = dock;
+        while (top.get_parent() && top.get_parent() !== Main.uiGroup) top = top.get_parent();
+        if (top.get_parent() === Main.uiGroup && top !== this._overlay)
+          Main.uiGroup.set_child_above_sibling(top, this._overlay);
+      }
+    }
     if (Main.layoutManager.keyboardBox && this._overlay.get_parent() === Main.uiGroup) {
       Main.uiGroup.set_child_above_sibling(Main.layoutManager.keyboardBox, this._overlay);
     }
@@ -659,6 +730,8 @@ export default class TeosThemeEngineExtension extends Extension {
   }
 
   disable() {
+    if (this._keyCapture) global.stage.disconnect(this._keyCapture);
+    if (this._superSignal) global.display.disconnect(this._superSignal);
     delete globalThis.__teosToggleStart;
     this._closeLauncher();
     if (this._triggerMonitor && this._triggerMonitorId) {

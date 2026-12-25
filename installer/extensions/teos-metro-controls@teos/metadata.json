@@ -1,0 +1,7 @@
+{
+    "uuid": "teos-metro-controls@teos",
+    "name": "TeOS Metro Controls",
+    "description": "Native rectangular Metro sliders for TeOS",
+    "shell-version": ["46", "50"],
+    "version": 1
+}

@@ -32,6 +32,9 @@ export default class TeosBlurGlassExtension extends Extension {
   }
 
   _setBlurOnActor(actor, radius, brightness) {
+    // TeOS GNOME 50 blur guard
+    if (!Shell.BlurEffect || Shell.BlurEffectMode?.BACKGROUND === undefined) return;
+
     if (!actor) return;
     try {
       const old = actor.get_effect(EFFECT_NAME);

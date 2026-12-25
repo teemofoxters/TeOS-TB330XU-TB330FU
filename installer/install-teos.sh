@@ -16,8 +16,10 @@ if [ ! -f "$TAR_FILE" ]; then
   curl -fSL "$RELEASE_BASE/teos-1.0-arm64.tar.gz" -o "$TAR_FILE"
 fi
 
-echo "==> [1/5] Installing TeOS 1.0 Suite (Shell + Browser + Notepad ARM64) into $TEOS_OPT ..."
-mkdir -p "$TEOS_OPT" "$ICON_DIR" "$APP_DIR" "$WP_DIR" "$EXT_ROOT" "$EXT_DIR" "$HOME/.local/share/teos" "$HOME/.local/share/themes" "$HOME/.local/share/icons"
+echo "==> [1/6] Installing TeOS 1.0 Beta 3 Suite (Shell 2.0 + Browser + Notepad ARM64) into $TEOS_OPT ..."
+mkdir -p "$TEOS_OPT" "$ICON_DIR" "$APP_DIR" "$WP_DIR" "$EXT_ROOT" "$EXT_DIR" \
+  "$HOME/.local/bin" "$HOME/.local/share/teos" "$HOME/.local/share/themes" \
+  "$HOME/.local/share/icons/hicolor/scalable/apps"
 
 pkill -f "teos-shell" 2>/dev/null || true
 rm -rf "$TEOS_OPT/runtime" "$TEOS_OPT/browser" "$TEOS_OPT/notepad" "$TEOS_OPT/shell" "$TEOS_OPT/asars" "$TEOS_OPT/extras"
@@ -35,7 +37,13 @@ for app in browser notepad shell; do
   chmod +x "$TEOS_OPT/$app/teos-$app"
 done
 
-# Install all 3 GNOME Shell 46 extensions & Apple vector icon from archive
+# Store RELEASE.json metadata for TeOS Update Center
+if [ -f "$TEOS_OPT/extras/RELEASE.json" ]; then
+  cp "$TEOS_OPT/extras/RELEASE.json" "$TEOS_OPT/RELEASE.json"
+  cp "$TEOS_OPT/extras/RELEASE.json" "$HOME/.local/share/teos/RELEASE.json"
+fi
+
+# Install all 4 GNOME Shell 46 extensions & Apple vector icon from archive
 if [ -d "$TEOS_OPT/extras/extensions" ]; then
   cp -R "$TEOS_OPT/extras/extensions/." "$EXT_ROOT/"
 elif [ -f "$TEOS_OPT/extras/extension.js" ]; then
@@ -46,7 +54,13 @@ if [ -f "$TEOS_OPT/extras/apple-logo.svg" ]; then
   cp "$TEOS_OPT/extras/apple-logo.svg" "$HOME/.local/share/teos/apple-logo.svg"
 fi
 
-echo "==> [2/5] Creating desktop launchers & icons..."
+# Install TeOS-Windows81 icon theme from archive
+if [ -d "$TEOS_OPT/extras/icons/TeOS-Windows81" ]; then
+  rm -rf "$HOME/.local/share/icons/TeOS-Windows81"
+  cp -R "$TEOS_OPT/extras/icons/TeOS-Windows81" "$HOME/.local/share/icons/TeOS-Windows81"
+fi
+
+echo "==> [2/6] Creating desktop launchers & icons..."
 cat > "$ICON_DIR/teos-shell.svg" << 'EOF'
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs>
@@ -80,7 +94,7 @@ FLAGS="--no-sandbox --ozone-platform-hint=auto --enable-wayland-ime --wayland-te
 cat > "$APP_DIR/teos-shell.desktop" << EOF
 [Desktop Entry]
 Name=TeOS 1.0 Shell
-Comment=TeOS 1.0 Control Center & GNOME Theme Engine
+Comment=TeOS 1.0 Shell 2.0 & GNOME Theme Engine
 Exec=$TEOS_OPT/shell/teos-shell $FLAGS
 Icon=$ICON_DIR/teos-shell.svg
 Terminal=false
@@ -113,9 +127,47 @@ Categories=Utility;TextEditor;
 StartupWMClass=teos-notepad
 EOF
 
+echo "==> [3/6] Installing TeOS Update Center & TeOS Linux School..."
+if command -v sudo >/dev/null 2>&1; then
+  if ! python3 -c "import gi, markdown; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1')" 2>/dev/null; then
+    sudo apt-get update -qq >/dev/null 2>&1 || true
+    sudo apt-get install -y python3-gi python3-markdown gir1.2-gtk-4.0 gir1.2-adw-1 || echo "WARN: GTK4/Adw runtime packages could not be installed automatically."
+  fi
+fi
+
+if [ -d "$TEOS_OPT/extras/apps/update-center" ]; then
+  UC_DIR="$HOME/.local/share/teos/update-center"
+  mkdir -p "$UC_DIR"
+  rm -rf "$UC_DIR"/*
+  cp -R "$TEOS_OPT/extras/apps/update-center/." "$UC_DIR/"
+  [ -f "$UC_DIR/asia.teos.UpdateCenter.svg" ] && install -m 644 "$UC_DIR/asia.teos.UpdateCenter.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/asia.teos.UpdateCenter.svg"
+  cat > "$HOME/.local/bin/teos-update-center" << 'EOF'
+#!/bin/sh
+exec /usr/bin/python3 "$HOME/.local/share/teos/update-center/update-center.py" "$@"
+EOF
+  chmod +x "$HOME/.local/bin/teos-update-center"
+  cat > "$APP_DIR/asia.teos.UpdateCenter.desktop" << EOF
+[Desktop Entry]
+Type=Application
+Name=TeOS Update Center
+Comment=Check and install TeOS ARM64 updates
+Exec="$HOME/.local/bin/teos-update-center"
+Icon=asia.teos.UpdateCenter
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true
+EOF
+fi
+
+if [ -d "$TEOS_OPT/extras/apps/linux-school" ]; then
+  if [ -f "$TEOS_OPT/extras/apps/linux-school/install.sh" ]; then
+    bash "$TEOS_OPT/extras/apps/linux-school/install.sh" || true
+  fi
+fi
+
 update-desktop-database "$APP_DIR" 2>/dev/null || true
 
-echo "==> [3/5] Installing community GTK3/GTK4 themes & icon packs..."
+echo "==> [4/6] Installing community GTK3/GTK4 themes & icon packs..."
 THEMES_TAR=""
 if [ -f "$SCRIPT_DIR/teos-community-themes.tar.gz" ]; then
   THEMES_TAR="$SCRIPT_DIR/teos-community-themes.tar.gz"
@@ -153,7 +205,7 @@ if [ -n "$ICONS_TAR" ] && [ -f "$ICONS_TAR" ]; then
   rm -rf /tmp/teos-icon-src
 fi
 
-echo "==> [4/5] Configuring GNOME Shell 46, neofetch & fastfetch ASCII art..."
+echo "==> [5/6] Configuring GNOME Shell 46, neofetch & fastfetch ASCII art..."
 mkdir -p "$HOME/.config/neofetch" "$HOME/.config/fastfetch"
 cat > "$HOME/.config/neofetch/teos-ascii.txt" << 'EOF'
 ${c1}       ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -171,7 +223,7 @@ ${c1}    ██   ${c3}██║   ██║╚════██║${c1}       
 ${c1}    ██   ${c3}╚██████╔╝███████║${c1}        ██
 ${c1}    ██    ${c3}╚═════╝ ╚══════╝${c1}        ██
 ${c1}     ▀█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄█▀
-${c2}        TeOS 1.0 (X) · Beta
+${c2}     TeOS 1.0 Beta 3 · Build 02
 EOF
 
 cat > "$HOME/.config/fastfetch/teos-ascii.txt" << 'EOF'
@@ -190,7 +242,7 @@ cat > "$HOME/.config/fastfetch/teos-ascii.txt" << 'EOF'
     ██   ╚██████╔╝███████║        ██
     ██    ╚═════╝ ╚══════╝        ██
      ▀█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄█▀
-        TeOS 1.0 (X) · Beta
+     TeOS 1.0 Beta 3 · Build 02
 EOF
 
 if command -v neofetch >/dev/null 2>&1 && [ ! -f "$HOME/.config/neofetch/config.conf" ]; then
@@ -224,7 +276,7 @@ export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
   gsettings set org.gnome.shell disable-user-extensions false || true
-  gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com', 'ubuntu-appindicators@ubuntu.com', 'teos-theme-engine@teos', 'teos-blur-glass@teos', 'teos-desktop-chrome@teos']" || true
+  gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com', 'ubuntu-appindicators@ubuntu.com', 'teos-theme-engine@teos', 'teos-blur-glass@teos', 'teos-desktop-chrome@teos', 'teos-metro-controls@teos']" || true
   python3 - << 'PYEOF'
 import subprocess, ast
 try:
@@ -232,13 +284,13 @@ try:
     favs = ast.literal_eval(out)
 except Exception:
     favs = ['org.gnome.Nautilus.desktop']
-teos_apps = ['teos-shell.desktop', 'teos-browser.desktop', 'teos-notepad.desktop']
+teos_apps = ['teos-shell.desktop', 'teos-browser.desktop', 'teos-notepad.desktop', 'asia.teos.UpdateCenter.desktop']
 merged = teos_apps + [f for f in favs if f not in teos_apps]
 subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'favorite-apps', repr(merged)], check=False)
 PYEOF
 fi
 
-echo "==> [5/5] Rebranding OS identity to TeOS 1.0 (X) (optional sudo)..."
+echo "==> [6/6] Rebranding OS identity to TeOS 1.0 Beta 3 (Build 02) (optional sudo, safe for GDM3/Ubuntu)..."
 if command -v sudo >/dev/null 2>&1; then
   sudo bash -c "
     [ -f /etc/os-release ] && [ ! -f /etc/os-release.ubuntu-backup ] && cp -a /etc/os-release /etc/os-release.ubuntu-backup
@@ -250,11 +302,14 @@ if command -v sudo >/dev/null 2>&1; then
       cp '$TEOS_OPT/extras/teos-beta-logo-dark.png' /usr/share/pixmaps/ubuntu-logo-text-dark.png
       cp '$TEOS_OPT/extras/teos-beta-logo-light.png' /usr/share/pixmaps/ubuntu-logo-text.png
     fi
-    cat > /etc/os-release << 'OREF'
-PRETTY_NAME=\"TeOS 1.0 (X)\"
+    if [ -f '$TEOS_OPT/extras/tools/sync-branding.py' ] && [ -f '$TEOS_OPT/extras/RELEASE.json' ]; then
+      python3 '$TEOS_OPT/extras/tools/sync-branding.py' '$TEOS_OPT/extras/RELEASE.json'
+    else
+      cat > /etc/os-release << 'OREF'
+PRETTY_NAME=\"TeOS 1.0 Beta 3 Build 02\"
 NAME=\"TeOS\"
 VERSION_ID=\"1.0\"
-VERSION=\"1.0 (X)\"
+VERSION=\"1.0 Beta 3 Build 02\"
 VERSION_CODENAME=noble
 ID=ubuntu
 ID_LIKE=debian
@@ -262,13 +317,14 @@ HOME_URL=\"https://github.com/teemofoxters/TeOS-TB330XU-TB330FU\"
 UBUNTU_CODENAME=noble
 LOGO=ubuntu-logo
 OREF
+    fi
     cat > /etc/lsb-release << 'LREF'
 DISTRIB_ID=TeOS
 DISTRIB_RELEASE=1.0
 DISTRIB_CODENAME=noble
-DISTRIB_DESCRIPTION=\"TeOS 1.0 (X)\"
+DISTRIB_DESCRIPTION=\"TeOS 1.0 Beta 3 Build 02\"
 LREF
   " || true
 fi
 
-echo "==> TeOS Mod Pack installed! Log out / reboot once to activate all GNOME Shell extensions."
+echo "==> TeOS 1.0 Beta 3 (ARM64) installed! Log out / reboot once to activate all 4 GNOME Shell 46 extensions."

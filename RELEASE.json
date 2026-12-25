@@ -1,0 +1,10 @@
+{
+  "tag": "v1.0-beta3",
+  "version": "1.0-beta3",
+  "beta": 3,
+  "build": 2,
+  "update": 0,
+  "hotfix": 0,
+  "architecture": "aarch64",
+  "codename": "Desktop Evolution"
+}

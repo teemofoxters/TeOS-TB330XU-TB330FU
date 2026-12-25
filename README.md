@@ -4,7 +4,7 @@
 
 ### That's Evolution OS
 
-**Version 1.0 (X) · Beta**
+**Version 1.0 (X) · Beta 3 (Build 02)**
 
 ![Status](https://img.shields.io/badge/Status-Beta-FF8800?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux-FF8800?style=flat-square)
@@ -36,14 +36,14 @@ TeOS развивается в двух редакциях, адаптирова
 
 | | ARM Edition | PC Edition |
 | :--- | :--- | :--- |
-| Статус | Beta | Beta |
+| Статус | Beta 3 (Build 02) | Beta 3 (Build 02) |
 | Устройства | Lenovo Tab M11 | ПК и ноутбуки |
 | Архитектура | ARM64 | x86_64 |
 | Базовая система | Ubuntu 24.04 LTS | Ubuntu 26.04 LTS |
 | Окружение | GNOME 46 | GNOME 50 |
 | Графический протокол | Wayland | Wayland |
 | Формат | Mod Pack | Mod Pack |
-| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest) | [PC Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-pc-beta.1) |
+| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/latest) | [PC Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-pc-beta.3-build02) |
 
 ## Поддерживаемые устройства
 
@@ -97,19 +97,21 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 
 ## Возможности
 
-### TeOS Shell
+### TeOS Shell 2.0
 
-- Переключение системных тем.
+- Новый интерфейс **TeOS Shell 2.0** (портирован из PC Beta 3 Build 02) с сохранением доступа к **Classic Shell**.
+- **Theme Studio** — создание собственных тем с выбором палитры цветов.
+- **Pride Collection** и живые обои (`live-pride`).
+- Переключение системных тем и 14 эпох оформления.
 - Кастомизация панелей, доков и меню приложений.
 - Собственные меню Start, Launchpad и App Drawer.
 - Сенсорная прокрутка и поиск приложений.
-- Адаптация управления под мышь и клавиатуру в PC Edition.
 - Поддержка GTK3, GTK4 и libadwaita.
-- Различные наборы системных иконок.
+- Различные наборы системных иконок, включая **TeOS-Windows81**.
 - Metro Start Screen с четырьмя размерами плиток.
 - Синхронизация тёмного оформления.
 
-Для интеграции с GNOME используются расширения `teos-theme-engine@teos`, `teos-blur-glass@teos` и `teos-desktop-chrome@teos` (в Beta 2: нативный GPU-блюр `Shell.BlurEffect`, встроенная кнопка Start внутри `ubuntu-dock`, рабочая глобальная строка меню macOS с векторной иконкой Apple и темы сообщества).
+Для интеграции с GNOME 46 используются 4 расширения: `teos-theme-engine@teos`, `teos-blur-glass@teos`, `teos-desktop-chrome@teos` и **`teos-metro-controls@teos`** (нативные прямоугольные Metro-слайдеры для Quick Settings, GPU-блюр `Shell.BlurEffect`, встроенная кнопка Start внутри `ubuntu-dock`, рабочая глобальная строка меню macOS и темы сообщества).
 
 ### Центр управления
 
@@ -143,9 +145,11 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 
 | Приложение | Версия | Назначение |
 | :--- | :--- | :--- |
-| TeOS Shell | 1.0 (X) | Управление оформлением |
+| TeOS Shell | 2.0 (Beta 3 Build 02) | Управление оформлением, Theme Studio и живые обои |
 | TeOS Browser | 1.0 X Remake | Веб-браузер |
 | TeOS Notepad | 1.0 (X) | Текстовый редактор |
+| TeOS Update Center | 2.0 | Проверка и установка обновлений (ARM64 / PC) |
+| TeOS Linux School | Beta | Интерактивное обучение Linux |
 | TeOS Store | Beta | Магазин приложений (PC Edition) |
 
 Приложения TeOS Shell, Browser и Notepad используют Electron 45.3.3 Runtime.

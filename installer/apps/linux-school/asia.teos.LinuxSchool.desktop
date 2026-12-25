@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Linux School
+Exec="/home/foxypaws/.local/bin/teos-linux-school"
+Icon=asia.teos.LinuxSchool
+Terminal=false
+StartupNotify=true
+Categories=Education;ComputerScience;

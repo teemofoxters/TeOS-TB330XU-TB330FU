@@ -447,7 +447,7 @@ body[data-era="win8-classic"] {
   --accent: #e08a00; --accent-text: #ffffff;
 }
 body[data-era="win8-reborn"] {
-  --bg: linear-gradient(135deg, #071a33, #0e3a6e, #1e78c8);
+  --bg: linear-gradient(135deg,#dceeff,#7cb9ef);
   --panel-bg: rgba(12, 34, 64, 0.78);
   --radius: 14px; --btn-radius: 10px; --blur: 8px;
   --accent: #38bdf8; --accent-text: #041526;
@@ -563,4 +563,48 @@ body[data-era="teos-legacy"] {
   --panel-border: rgba(0, 168, 232, 0.35);
   --accent: #00a8e8; --accent-text: #031524;
   --radius: 4px; --btn-radius: 4px; --blur: 0px;
+}
+
+body[data-era="win8-classic"][data-metro-mode="dark"] { --panel-bg:#242424;--panel-border:#805600;--card-bg:#333333;--card-hover:#494949;--text:#fafafa;--text-muted:#c9c9c9; }
+body[data-era="win8-reborn"][data-metro-mode="light"] { --panel-bg:#edf5ff;--panel-border:#a9cce9;--card-bg:#dcecff;--card-hover:#c6e2ff;--text:#14283f;--text-muted:#425b75; }
+
+.teos-svg { width: 1.1em; height: 1.1em; display:inline-block; vertical-align:middle; flex-shrink:0; }
+.app-icon .teos-svg { width:26px; height:26px; color:var(--text); }
+.pill-icon { display:inline-flex; align-items:center; }
+
+/* Keep monochrome shortcut glyphs legible on both modes. */
+.app-tile .app-icon { background: var(--card-bg); border: 1px solid var(--panel-border); color: var(--text); }
+.teos-svg { color: inherit; }
+.app-icon .teos-svg { color: var(--text); }
+
+/* Build05 dark shell */
+body[data-era="win8-classic"][data-metro-mode="dark"] {
+    --bg: #202020;
+    --panel-bg: #242424;
+    --panel-border: #454545;
+    --card-bg: #333333;
+    --card-hover: #444444;
+    --text: #fafafa;
+    --text-muted: #c9c9c9;
+    color-scheme: dark;
+}
+
+body[data-era="win8-classic"][data-metro-mode="dark"] .shell-backdrop {
+    background: #202020;
+}
+
+body[data-era="win8-reborn"][data-metro-mode="light"] {
+    color-scheme: light;
+}
+
+.teos-svg {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    vertical-align: -0.125em;
+}
+
+.app-icon .teos-svg {
+    width: 24px;
+    height: 24px;
 }

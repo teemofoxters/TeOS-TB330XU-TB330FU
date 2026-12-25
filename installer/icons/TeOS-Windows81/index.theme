@@ -1,0 +1,40 @@
+[Icon Theme]
+Name=TeOS Windows 8.1
+Comment=Windows 8.1 inspired icon theme for TeOS
+Inherits=Yaru,hicolor
+Directories=scalable/apps,scalable/places,scalable/devices,scalable/mimetypes,scalable/actions
+
+[scalable/apps]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Apps
+
+[scalable/places]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[scalable/devices]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Devices
+
+[scalable/mimetypes]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Mimetypes
+
+[scalable/actions]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Actions

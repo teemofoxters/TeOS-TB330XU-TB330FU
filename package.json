@@ -4,12 +4,13 @@
   "displayVersion": "1.0",
   "productName": "TeOS 1.0",
   "desktopName": "teos-shell",
-  "description": "TeOS 1.0 Shell & GNOME Theme Engine for Linux ARM64 Tablets",
+  "description": "TeOS 1.0 Shell 2.0 & GNOME Theme Engine for Lenovo Tab M11 (ARM64)",
   "main": "electron/main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist:linux-arm64": "electron-builder --config electron-builder.config.cjs --linux dir --arm64"
+    "dist:linux-arm64": "electron-builder --config electron-builder.config.cjs --linux dir --arm64",
+    "dist:linux-x64": "electron-builder --config electron-builder.config.cjs --linux dir --x64"
   },
   "devDependencies": {
     "electron": "45.3.3",

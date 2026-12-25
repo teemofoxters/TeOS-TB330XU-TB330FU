@@ -3,6 +3,6 @@
   "name": "TeOS 1.0 Blur & Liquid Glass",
   "description": "Native Shell.BlurEffect per-era glass engine matching TeOS Browser blur rules",
   "shell-version": [
-    "46"
+    "46", "50"
   ]
 }
