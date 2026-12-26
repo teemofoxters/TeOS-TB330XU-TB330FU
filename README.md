@@ -34,7 +34,7 @@ TeOS не является самостоятельным дистрибутив
 
 TeOS развивается в двух редакциях, адаптированных под разные архитектуры и устройства.
 
-| | ARM Edition | PC Edition |
+| | ARM Edition | PC Edition REMOVED NO SUPPORT |
 | :--- | :--- | :--- |
 | Статус | Beta 3 ARM64 SP1 | Beta 3 (Build 02) |
 | Устройства | Lenovo Tab M11 | ПК и ноутбуки |
@@ -43,7 +43,7 @@ TeOS развивается в двух редакциях, адаптирова
 | Окружение | GNOME 46 | GNOME 50 |
 | Графический протокол | Wayland | Wayland |
 | Формат | Mod Pack | Mod Pack |
-| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-beta3-update01) | [PC Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-pc-beta.3-build02) |
+| Скачать | [ARM Edition](https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/tag/v1.0-beta3-update01) | REMOVED |
 
 ## Поддерживаемые устройства
 
@@ -227,7 +227,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:linux-arm64
 
 ### PC Edition
 
-На текущем этапе PC Edition распространяется в виде готового модпака с автоматическим установщиком.
+На текущем этапе PC Edition была удаленна приносим свои извинения.
 
 ## Планы развития
 
