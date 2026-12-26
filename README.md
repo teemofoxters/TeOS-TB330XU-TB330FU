@@ -174,7 +174,6 @@ TeOS Mod Pack включает 14 вариантов оформления, ме�
 
 В ARM Edition исходные файлы брендинга сохраняются с суффиксом `*.ubuntu-backup`.
 
-В PC Edition установщик создаёт резервные копии основных изменяемых компонентов.
 
 ## Установка
 
@@ -201,7 +200,7 @@ bash install-teos.sh teos-1.0-arm64.tar.gz
 
 ### PC Edition
 
-Для установки необходима Ubuntu 26.04 x86_64 с GNOME 50.
+На данный момент установка невозможна ждите TeOS Desktop ARM RC для выпуска TeOS Desktop AMD64/i386.
 
 ```bash
 curl -fSLO https://github.com/teemofoxters/TeOS-TB330XU-TB330FU/releases/download/v1.0-pc-beta.1/install-teos-pc.sh
